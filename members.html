@@ -1,0 +1,246 @@
+<!doctype html>
+<html>
+  <head>
+    <meta charset="utf-8" />
+    <meta http-equiv="X-UA-Compatible" content="IE=edge" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>Members — Joyful Desktop App</title>
+    <link rel="stylesheet" href="node_modules/bootstrap/dist/css/bootstrap.min.css">
+    <script src="node_modules/@iconify/iconify/dist/iconify.min.js"></script>
+    <style>
+      :root{--bg1:#f6f8fb;--card:#fff;--accent:#1e66d6}
+      html,body{height:100%;}
+      body{font-family: system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial; margin:0; background:var(--bg1);}
+      .app {display:flex; min-height:100vh}
+      .sidebar{width:260px; background:#fff; border-right:1px solid rgba(0,0,0,0.04); padding:28px 18px}
+      .logo{display:flex; align-items:center; gap:12px; margin-bottom:22px}
+      .logo .mark{width:56px;height:56px;border-radius:999px;background:linear-gradient(180deg,var(--accent),#2f8ff6);display:flex;align-items:center;justify-content:center;color:#fff;font-weight:700}
+      .nav-item{display:flex;align-items:center;gap:12px;padding:12px 14px;border-radius:8px;color:#222;margin-bottom:8px}
+      .nav-item.active{background:linear-gradient(90deg,#1e66d6 0%, #2f8ff6 100%);color:#fff}
+      .content{flex:1;padding:22px}
+      .header{display:flex;align-items:center;justify-content:space-between;margin-bottom:18px}
+      .searchbar{display:flex;gap:12px;align-items:center}
+      .list-wrap{background:#fff;padding:18px;border-radius:12px;box-shadow:0 6px 18px rgba(15,23,42,0.04)}
+      .member-row{display:grid;grid-template-columns:48px 1fr 1fr 180px 100px;gap:12px;align-items:center;padding:14px 12px;border-bottom:1px solid #f3f4f6}
+      .member-row:last-child{border-bottom:none}
+      .avatar{width:56px;height:56px;border-radius:999px;background:#ddd;display:flex;align-items:center;justify-content:center}
+      .member-info .name{font-weight:700}
+      .member-info .handle{color:#6b7280;font-size:13px}
+      .action-btns{display:flex;gap:10px;justify-content:flex-end}
+      .pagination-wrap{display:flex;justify-content:flex-end;margin-top:12px}
+      @media (max-width:900px){.sidebar{display:none}.member-row{grid-template-columns:40px 1fr 1fr}}
+    </style>
+    <script>
+      try{ if(window && window.electronAPI && typeof window.electronAPI.setMenuBarVisibility==='function'){ window.electronAPI.setMenuBarVisibility(false); } }catch(e){}
+    </script>
+  </head>
+  <body>
+    <div class="app">
+      <aside class="sidebar">
+        <div class="logo">
+          <div class="mark">J</div>
+          <div>
+            <div style="font-weight:700">Joyful Church</div>
+            <div style="font-size:12px;color:#6b7280">Admin panel</div>
+          </div>
+        </div>
+        <nav>
+          <a class="nav-item" href="dashboard.html"><span class="iconify" data-icon="mdi:view-dashboard" data-inline="false"></span><span>Dashboard</span></a>
+          <a class="nav-item" href="events.html"><span class="iconify" data-icon="mdi:calendar" data-inline="false"></span><span>Event</span></a>
+          <a class="nav-item active" href="members.html"><span class="iconify" data-icon="mdi:account-group" data-inline="false"></span><span>Member List</span></a>
+          <a class="nav-item" href="attendance-list.html"><span class="iconify" data-icon="mdi:clipboard-list" data-inline="false"></span><span>Attendance List</span></a>
+          <a class="nav-item" href="announcement.html"><span class="iconify" data-icon="mdi:bullhorn" data-inline="false"></span><span>Announcement</span></a>
+          <a class="nav-item" href="register-list.html"><span class="iconify" data-icon="mdi:account" data-inline="false"></span><span>Register List</span></a>
+          <a class="nav-item" href="PrayerRequest.html"><span class="iconify" data-icon="mdi:message-text" data-inline="false"></span><span>Prayer Requests</span></a>
+        </nav>
+      </aside>
+
+      <main class="content">
+  <!-- top navbar removed -->
+        <div class="header">
+          <h2 style="margin:0">Member</h2>
+          <div style="display:flex;gap:12px;align-items:center">
+            <div style="width:520px;">
+              <input id="member-search" class="form-control" placeholder="Search name" />
+            </div>
+          </div>
+        </div>
+
+        <div class="list-wrap">
+          <div style="display:grid;grid-template-columns:48px 1fr 1fr 180px 100px;gap:12px;padding:12px 10px;color:#6b7280;font-weight:600;border-bottom:1px solid #f3f4f6">
+            <div></div>
+            <div>Name</div>
+            <div>Address</div>
+            <div>Phone Number</div>
+            <div>ACTION</div>
+          </div>
+
+          <!-- Member items -->
+
+          <div class="pagination-wrap"><div>Displaying 1 Out of 1</div><div style="margin-left:12px"><button class="btn btn-sm">❮</button> <button class="btn btn-sm">❯</button></div></div>
+        </div>
+      </main>
+  </div>
+  
+  </body>
+</html>
+
+<script>
+  document.addEventListener('DOMContentLoaded', function(){
+    // members array will hold the full list loaded from RTDB so search can filter it
+    let members = [];
+
+    function escapeHtml(s){ return (s||'').replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;'); }
+
+    // render a list of member objects into the DOM (replaces current rows)
+    function renderMembers(list){
+      const container = document.querySelector('.list-wrap');
+      if(!container) return;
+      // remove existing member-row nodes
+      container.querySelectorAll('.member-row').forEach(n => n.remove());
+      const pagination = container.querySelector('.pagination-wrap');
+      if(!Array.isArray(list)) list = [];
+      list.forEach(m => {
+        const row = document.createElement('div');
+        row.className = 'member-row';
+        const avatar = m.photoURL ? `<div class="avatar"><img src="${m.photoURL}" style="width:48px;height:48px;border-radius:999px"></div>` : `<div class="avatar"><img src="assets/person.png" style="width:48px;height:48px;border-radius:999px"></div>`;
+        const name = m.name || m.displayName || m.fullName || 'Unknown';
+        const handle = m.handle || (m.email ? m.email.split('@')[0] : '');
+        const address = m.address || m.location || '';
+        const phone = m.phone || m.phoneNumber || '';
+        row.innerHTML = `
+          <div>${avatar}</div>
+          <div class="member-info"><div class="name">${escapeHtml(name)}</div><div class="handle">${escapeHtml(handle)}</div></div>
+          <div>${escapeHtml(address)}</div>
+          <div>${escapeHtml(phone)}</div>
+          <div class="action-btns"><button class="btn btn-sm btn-outline-primary">✏️</button></div>
+        `;
+        pagination.before(row);
+        attachEditHandler(row);
+      });
+    }
+
+    // Try to load members from Firebase RTDB and render them in the list
+    (async function loadMembersFromFirebase(){
+      try{
+        const mod = await import('./firebase-init.js');
+        const dbmod = await import('https://www.gstatic.com/firebasejs/9.22.2/firebase-database.js');
+        const rdb = mod.rtdb;
+        const ref = dbmod.ref;
+        const get = dbmod.get;
+
+        // candidate node names to try
+        const candidates = ['Users','Members','members','users'];
+        let data = null;
+        for(const node of candidates){
+          try{
+            const q = ref(rdb, node);
+            const snap = await get(q);
+            if(snap && snap.exists && snap.exists()){
+              data = snap.val();
+              console.log('Loaded members from RTDB node:', node);
+              break;
+            }
+          }catch(e){ /* try next */ }
+        }
+        if(!data){ console.log('No members found in RTDB under candidate nodes'); return; }
+
+        // convert object to array
+        const list = Object.keys(data).map(k => Object.assign({ id: k }, data[k]));
+        // store full list for client-side search
+        members = list.slice();
+        // render the full list
+        renderMembers(list);
+      }catch(err){ console.warn('Could not load members from Firebase:', err); }
+    })();
+    // Inline edit: swap row into an editor when clicking the Edit button
+    function escapeHtml(s){ return (s||'').replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;'); }
+
+    // Attach an edit handler to the edit button inside `row`.
+    // Uses `onclick` assignment to avoid accumulating duplicate listeners.
+    function attachEditHandler(row){
+      const editBtn = row.querySelector('.btn.btn-sm.btn-outline-primary');
+      if(!editBtn) return;
+      editBtn.onclick = function(){ startEditing(row); };
+    }
+
+    function startEditing(row){
+      if(row.dataset.editing === '1') return; // prevent double-editing UI
+      row.dataset.editing = '1';
+      row.dataset.orig = row.innerHTML; // save original HTML for cancel
+
+      const nameEl = row.querySelector('.member-info .name');
+      const handleEl = row.querySelector('.member-info .handle');
+      const name = nameEl ? nameEl.textContent.trim() : '';
+      const handle = handleEl ? handleEl.textContent.trim() : '';
+      const address = row.children[2] ? row.children[2].textContent.trim() : '';
+      const phone = row.children[3] ? row.children[3].textContent.trim() : '';
+      const avatarImg = row.querySelector('.avatar img');
+      const avatarSrc = avatarImg ? avatarImg.src : 'assets/person.png';
+
+      row.innerHTML = `
+        <div><div class="avatar"><img src="${escapeHtml(avatarSrc)}" style="width:48px;height:48px;border-radius:999px"></div></div>
+        <div class="member-info">
+          <input class="form-control edit-name" value="${escapeHtml(name)}" />
+          <div class="handle"><input class="form-control edit-handle" value="${escapeHtml(handle)}" /></div>
+        </div>
+        <div><input class="form-control edit-address" value="${escapeHtml(address)}" /></div>
+        <div><input class="form-control edit-phone" value="${escapeHtml(phone)}" /></div>
+        <div class="action-btns">
+          <button class="btn btn-sm btn-primary save-edit">✔️</button>
+          <button class="btn btn-sm btn-secondary cancel-edit">✖️</button>
+        </div>
+      `;
+
+      const saveBtn = row.querySelector('.save-edit');
+      const cancelBtn = row.querySelector('.cancel-edit');
+
+      saveBtn.onclick = function(){
+        const n = row.querySelector('.edit-name').value.trim() || name;
+        const h = row.querySelector('.edit-handle').value.trim() || handle;
+        const a = row.querySelector('.edit-address').value.trim() || address;
+        const p = row.querySelector('.edit-phone').value.trim() || phone;
+
+        row.innerHTML = `
+          <div><div class="avatar"><img src="${escapeHtml(avatarSrc)}" style="width:48px;height:48px;border-radius:999px"></div></div>
+          <div class="member-info"><div class="name">${escapeHtml(n)}</div><div class="handle">${escapeHtml(h)}</div></div>
+          <div>${escapeHtml(a)}</div>
+          <div>${escapeHtml(p)}</div>
+          <div class="action-btns"><button class="btn btn-sm btn-outline-primary">✏️</button></div>
+        `;
+
+        // editing finished; clear data flags and reattach the edit handler so user can edit again
+        delete row.dataset.orig; delete row.dataset.editing;
+        attachEditHandler(row);
+      };
+
+      cancelBtn.onclick = function(){
+        if(row.dataset.orig){ row.innerHTML = row.dataset.orig; }
+        delete row.dataset.orig; delete row.dataset.editing;
+        // reattach handler on restored content so editing can be started again
+        attachEditHandler(row);
+      };
+    }
+
+    // Initial wiring for all rows
+    document.querySelectorAll('.member-row').forEach(attachEditHandler);
+
+    // wire search input to filter members list
+    try{
+      const searchEl = document.getElementById('member-search');
+      if(searchEl){
+        searchEl.addEventListener('input', function(e){
+          const q = (e.target.value || '').trim().toLowerCase();
+          if(!q){ renderMembers(members); return; }
+          const filtered = (members || []).filter(m => {
+            const name = (m.name || m.displayName || m.fullName || '').toString().toLowerCase();
+            const email = (m.email || '').toString().toLowerCase();
+            const handle = (m.handle || (m.email? m.email.split('@')[0] : '')).toString().toLowerCase();
+            return name.includes(q) || email.includes(q) || handle.includes(q);
+          });
+          renderMembers(filtered);
+        });
+      }
+    }catch(e){ /* ignore search wiring errors */ }
+  });
+</script>

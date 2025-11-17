@@ -1,0 +1,16 @@
+{
+"rules": {
+"adminUser": {
+"$uid": {
+".read": "auth != null && auth.uid === $uid",
+".write": "auth != null && auth.uid === $uid"
+}
+},
+"addminuser": {
+"$uid": {
+".read": "auth != null && auth.uid === $uid",
+".write": "auth != null && auth.uid === $uid"
+}
+}
+}
+}

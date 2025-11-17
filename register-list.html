@@ -1,0 +1,267 @@
+<!doctype html>
+<html>
+  <head>
+    <meta charset="utf-8" />
+    <meta http-equiv="X-UA-Compatible" content="IE=edge" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>Register List — Joyful Desktop App</title>
+    <link rel="stylesheet" href="node_modules/bootstrap/dist/css/bootstrap.min.css">
+    <script src="node_modules/@iconify/iconify/dist/iconify.min.js"></script>
+    <style>
+      :root{--bg1:#f6f8fb;--card:#fff;--accent:#1e66d6}
+      html,body{height:100%;}
+      body{font-family: system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial; margin:0; background:var(--bg1);}
+      .app {display:flex; min-height:100vh}
+      .sidebar{width:260px; background:#fff; border-right:1px solid rgba(0,0,0,0.04); padding:28px 18px}
+      .logo{display:flex; align-items:center; gap:12px; margin-bottom:22px}
+      .logo .mark{width:56px;height:56px;border-radius:999px;background:linear-gradient(180deg,var(--accent),#2f8ff6);display:flex;align-items:center;justify-content:center;color:#fff;font-weight:700}
+      .nav-item{display:flex;align-items:center;gap:12px;padding:12px 14px;border-radius:8px;color:#222;margin-bottom:8px}
+      .nav-item.active{background:linear-gradient(90deg,#1e66d6 0%, #2f8ff6 100%);color:#fff}
+      .content{flex:1;padding:22px}
+      .header{display:flex;align-items:center;justify-content:space-between;margin-bottom:18px}
+      .controls{display:flex;gap:12px;align-items:center}
+      .table-wrap{background:#fff;padding:18px;border-radius:12px;box-shadow:0 6px 18px rgba(15,23,42,0.04);min-height:420px}
+      table.register{width:100%;border-collapse:collapse}
+      table.register th, table.register td{padding:18px 12px;text-align:left;border-bottom:1px solid #f3f4f6}
+      table.register th{color:#6b7280;font-weight:700}
+      .pagination-wrap{display:flex;justify-content:space-between;align-items:center;margin-top:12px}
+      @media (max-width:900px){.sidebar{display:none}}
+    </style>
+  </head>
+  <body>
+    <div class="app">
+      <aside class="sidebar">
+        <div class="logo">
+          <div class="mark">J</div>
+          <div>
+            <div style="font-weight:700">Joyful Church</div>
+            <div style="font-size:12px;color:#6b7280">Admin panel</div>
+          </div>
+        </div>
+        <nav>
+          <a class="nav-item" href="dashboard.html"><span class="iconify" data-icon="mdi:view-dashboard" data-inline="false"></span><span>Dashboard</span></a>
+          <a class="nav-item" href="events.html"><span class="iconify" data-icon="mdi:calendar" data-inline="false"></span><span>Event</span></a>
+          <a class="nav-item" href="members.html"><span class="iconify" data-icon="mdi:account-group" data-inline="false"></span><span>Member List</span></a>
+          <a class="nav-item" href="attendance-list.html"><span class="iconify" data-icon="mdi:account-check" data-inline="false"></span><span>Attendance List</span></a>
+          <a class="nav-item" href="announcement.html"><span class="iconify" data-icon="mdi:bullhorn" data-inline="false"></span><span>Announcement</span></a>
+          <a class="nav-item active" href="register-list.html"><span class="iconify" data-icon="mdi:account" data-inline="false"></span><span>Register List</span></a>
+          <a class="nav-item" href="PrayerRequest.html"><span class="iconify" data-icon="mdi:message-text" data-inline="false"></span><span>Prayer Requests</span></a>
+        </nav>
+      </aside>
+
+      <main class="content">
+  <!-- top navbar removed -->
+        <div class="header" style="align-items:center;gap:12px">
+          <h2 style="margin:0">Register List</h2>
+          <div class="controls">
+            <select id="register-event-select" class="form-select" style="width:260px">
+              <option value="">All Events</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="table-wrap" id="events-wrap">
+          <!-- Events will render here as cards for registration -->
+          <div id="events-container" style="display:grid;grid-template-columns:1fr;gap:18px"></div>
+          <div class="pagination-wrap">
+            <div id="events-count" style="color:#6b7280">Loading events…</div>
+          </div>
+        </div>
+      </main>
+    </div>
+
+<!-- Events + registration script -->
+<script>
+document.addEventListener('DOMContentLoaded', async function(){
+  const container = document.getElementById('events-container');
+  const countEl = document.getElementById('events-count');
+
+  function escapeHtml(s){ return (s||'').toString().replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;'); }
+
+  try{
+    const mod = await import('./firebase-init.js');
+    const dbmod = await import('https://www.gstatic.com/firebasejs/9.22.2/firebase-database.js');
+    const authmod = await import('https://www.gstatic.com/firebasejs/9.22.2/firebase-auth.js');
+    const rtdb = mod.rtdb;
+    const auth = mod.auth;
+
+    // try anonymous sign-in if no user (keeps reads working in permissive rules)
+    try{
+      if(auth && !auth.currentUser && authmod && authmod.signInAnonymously){
+        await authmod.signInAnonymously(auth);
+      }
+    }catch(e){ /* ignore */ }
+
+    // Simple flattened registrations table (reads only)
+    let eventsMap = {};
+
+    function isEventOngoing(evt){
+      try{
+        if(!evt) return false;
+        // if no endDate, treat as ongoing
+        if(!evt.endDate) return true;
+        const endTime = evt.endTime || '23:59';
+        const endIso = (evt.endDate || '') + 'T' + (endTime.length === 5 ? endTime : '23:59');
+        const ed = new Date(endIso);
+        if(isNaN(ed.getTime())) return true;
+        return ed.getTime() >= Date.now();
+      }catch(e){ return true; }
+    }
+
+    function createTableLayout(){
+      container.innerHTML = `
+        <div style="background:#fff;padding:18px;border-radius:12px;box-shadow:0 6px 18px rgba(15,23,42,0.04)">
+          <table class="table" style="width:100%;border-collapse:collapse">
+            <thead>
+              <tr style="color:#6b7280;font-weight:700;font-size:13px">
+                  <th style="width:35%;text-transform:none;padding:12px 8px;border-bottom:1px solid #e6e6e6">Name</th>
+                  <th style="width:35%;text-transform:none;padding:12px 8px;border-bottom:1px solid #e6e6e6">Email</th>
+                  <th style="width:30%;text-transform:none;padding:12px 8px;border-bottom:1px solid #e6e6e6">Event</th>
+                </tr>
+            </thead>
+            <tbody id="regs-tbody"></tbody>
+          </table>
+        </div>
+      `;
+    }
+
+    // flattenedRows holds the last flattened registration rows (with name/email/event)
+    let flattenedRows = [];
+
+    function renderRows(rows){
+      const tbody = container.querySelector('#regs-tbody');
+      if(!tbody) return;
+      if(!rows || rows.length === 0){
+        tbody.innerHTML = '<tr><td colspan="3" style="color:#6b7280;padding:18px;text-align:left">No registrations found.</td></tr>';
+        if(countEl) countEl.textContent = 'No registrations';
+        return;
+      }
+      tbody.innerHTML = rows.map(r => {
+        return `
+          <tr style="border-bottom:1px solid #f3f4f6">
+            <td style="padding:12px">${escapeHtml(r.name || '')}</td>
+            <td style="padding:12px">${escapeHtml(r.email)}</td>
+            <td style="padding:12px">${escapeHtml(r.event)}</td>
+          </tr>
+        `;
+      }).join('');
+      if(countEl) countEl.textContent = `Showing ${rows.length} registrations`;
+    }
+
+    function renderFlattenedRegistrations(regsObj){
+      const rows = [];
+      Object.keys(regsObj || {}).forEach(eventId => {
+        const list = regsObj[eventId] || {};
+        Object.keys(list).forEach(uid => {
+          const r = list[uid] || {};
+          rows.push({
+            email: r.email || '',
+            name: r.name || r.fullName || r.displayName || r.fullname || '',
+            __eventId: eventId,
+            event: (eventsMap && eventsMap[eventId] && (eventsMap[eventId].title || eventsMap[eventId].name)) || eventId
+          });
+        });
+      });
+      flattenedRows = rows;
+      applyEventFilter();
+    }
+
+    // Populate event dropdown from eventsMap
+    function populateEventSelect(){
+      try{
+        const sel = document.getElementById('register-event-select');
+        if(!sel) return;
+        // preserve current selection
+        const cur = sel.value || '';
+        sel.innerHTML = '';
+        const all = document.createElement('option'); all.value = ''; all.textContent = 'All Ongoing Events'; sel.appendChild(all);
+        // eventsMap keys -> option list (only ongoing events)
+        const keys = Object.keys(eventsMap || {}).filter(k => isEventOngoing(eventsMap[k]));
+        // map to {id,title}
+        const opts = keys.map(k => ({ id: k, title: (eventsMap[k] && (eventsMap[k].title || eventsMap[k].name)) || k }));
+        // sort by title
+        opts.sort((a,b)=> (a.title||'').localeCompare(b.title||''));
+        opts.forEach(o => { const opt = document.createElement('option'); opt.value = o.id; opt.textContent = o.title; sel.appendChild(opt); });
+        if(cur) sel.value = cur;
+      }catch(e){ /* ignore */ }
+    }
+
+    // apply event filter/sort based on dropdown
+    function applyEventFilter(){
+      const sel = document.getElementById('register-event-select');
+      const selectedId = sel && sel.value ? sel.value : '';
+      let rows = flattenedRows.slice();
+      if(selectedId){
+        // filter to the selected event id
+        rows = rows.filter(r => r.__eventId === selectedId);
+        // sort by registrant name
+        rows.sort((a,b)=> (a.name||'').localeCompare(b.name||''));
+      }else{
+        // All (ongoing) events: filter to only ongoing events, then sort by event name then registrant
+        rows = rows.filter(r => {
+          try{ const evt = eventsMap && eventsMap[r.__eventId]; return isEventOngoing(evt); }catch(e){ return false; }
+        });
+        rows.sort((a,b)=> {
+          const ev = (a.event||'').localeCompare(b.event||'');
+          if(ev !== 0) return ev;
+          return (a.name||'').localeCompare(b.name||'');
+        });
+      }
+      renderRows(rows);
+    }
+
+    // initialize table and subscribe to registrations node
+    createTableLayout();
+    try{
+      const regsRef = dbmod.ref(rtdb, 'event_registrations');
+      dbmod.onValue(regsRef, (s)=>{
+        const snapVal = s && s.val() ? s.val() : {};
+        renderFlattenedRegistrations(snapVal);
+      });
+    }catch(e){ console.warn('failed to subscribe to event_registrations', e); }
+
+    // one-time read of common events paths to map event ids -> titles
+    (async ()=>{
+      const candidates = ['Events','events','EventsList','eventsList'];
+      for(const p of candidates){
+        try{
+          const snap = await dbmod.get(dbmod.ref(rtdb, p));
+          if(snap && (typeof snap.exists === 'function' ? snap.exists() : !!snap.val())){
+            eventsMap = snap.val() || {};
+            // refresh view with resolved titles
+            // populate dropdown and refresh view
+            populateEventSelect();
+            const regsSnap = (await dbmod.get(dbmod.ref(rtdb, 'event_registrations'))).val() || {};
+            renderFlattenedRegistrations(regsSnap);
+            break;
+          }
+        }catch(_){ /* ignore */ }
+      }
+    })();
+
+    // wire the event select
+    try{
+      const sel = document.getElementById('register-event-select');
+      if(sel){ sel.addEventListener('change', applyEventFilter); }
+    }catch(e){}
+
+  }catch(e){
+    console.error('Could not initialize registrations view:', e);
+    container.innerHTML = '<div style="color:#991b1b;padding:18px">Error initializing registrations view. Check console.</div>';
+    if(countEl) countEl.textContent = 'Error';
+  }
+
+});
+</script>
+  <script>
+    try{
+      if(window.electronAPI && typeof window.electronAPI.setMenuBarVisibility === 'function'){
+        window.electronAPI.setMenuBarVisibility(false);
+      } else if (window.require){
+        try{ const { remote } = window.require('electron'); const w = remote && remote.getCurrentWindow && remote.getCurrentWindow(); if(w && typeof w.setMenuBarVisibility === 'function') w.setMenuBarVisibility(false); }catch(e){}
+      }
+    }catch(e){}
+  </script>
+  </div>
+  </body>
+</html>

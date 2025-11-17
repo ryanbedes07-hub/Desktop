@@ -1,0 +1,211 @@
+<!doctype html>
+<html>
+  <head>
+    <meta charset="utf-8" />
+    <meta http-equiv="X-UA-Compatible" content="IE=edge" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>Event History — Joyful Desktop App</title>
+    <link rel="stylesheet" href="node_modules/bootstrap/dist/css/bootstrap.min.css">
+    <script src="node_modules/@iconify/iconify/dist/iconify.min.js"></script>
+    <style>
+      :root{--bg1:#f6f8fb;--card:#fff;--accent:#1e66d6}
+      html,body{height:100%;}
+      body{font-family: system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial; margin:0; background:var(--bg1);}
+      .content{padding:22px}
+      .table-wrap{background:#fff;padding:18px;border-radius:12px;box-shadow:0 6px 18px rgba(15,23,42,0.04)}
+      .details-panel{position:fixed;right:18px;top:90px;width:320px;background:#fff;border-radius:12px;padding:16px;box-shadow:0 12px 36px rgba(15,23,42,0.12);z-index:1500;display:none}
+      .details-panel h3{margin:0 0 8px 0;font-size:18px}
+      .details-row{margin-bottom:8px;color:#374151}
+      .details-row .label{font-weight:600;color:#6b7280;margin-right:6px}
+      .event-row{display:grid;grid-template-columns:48px 1fr 160px 160px 120px;gap:12px;align-items:center;padding:14px 12px;border-bottom:1px solid #f3f4f6}
+      .event-row:last-child{border-bottom:none}
+      .event-thumb{width:48px;height:48px;border-radius:50%;background:#ddd}
+      .event-name{font-weight:700}
+      .organizer{font-size:12px;color:#6b7280;margin-top:6px}
+      .pagination-wrap{display:flex;justify-content:flex-end;margin-top:12px}
+    </style>
+  </head>
+  <body>
+    <main class="content">
+      <div class="header" style="display:flex;align-items:center;justify-content:space-between;margin-bottom:18px">
+        <h2 style="margin:0">Accomplished Events</h2>
+        <div style="display:flex;gap:8px;align-items:center">
+          <a href="events.html" class="btn btn-outline-secondary">← Back to Events</a>
+        </div>
+      </div>
+
+      <div class="table-wrap">
+        <div style="display:flex;gap:12px;align-items:center;margin-bottom:12px">
+          <div style="flex:1;color:#6b7280">EVENT NAME</div>
+          <div style="width:160px;color:#6b7280">START DATE</div>
+          <div style="width:160px;color:#6b7280">END DATE</div>
+          <div style="width:120px;color:#6b7280;text-align:center">NUM OF REGISTERED</div>
+        </div>
+        <div id="history-rows"></div>
+        <div class="pagination-wrap"><div id="history-count"></div></div>
+      </div>
+
+      <!-- Event details panel -->
+      <div id="event-details-panel" class="details-panel" aria-hidden="true">
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px">
+          <h3 id="details-title">Event details</h3>
+          <button id="details-close" class="btn btn-sm btn-outline-secondary" aria-label="Close details">✖</button>
+        </div>
+        <div class="details-row"><span class="label">Name:</span> <span id="details-name"></span></div>
+        <div class="details-row"><span class="label">Start:</span> <span id="details-start"></span></div>
+        <div class="details-row"><span class="label">End:</span> <span id="details-end"></span></div>
+        <div class="details-row"><span class="label">Registered:</span> <span id="details-registered"></span></div>
+      </div>
+    </main>
+
+    <script>
+      // Simple history page: reads localStorage `joyful_events_v1`, filters accomplished events (end datetime < now), and renders them.
+      document.addEventListener('DOMContentLoaded', function(){
+        function escapeHtml(s){ return (s||'').replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;'); }
+        function getNumRegistered(e){ if(!e) return 0; const candidates = ['numRegistered','num_registered','registered','registeredCount','registerCount','count','attendees','attendeeCount']; for(const k of candidates){ if(typeof e[k] !== 'undefined' && e[k] !== null) return Number(e[k]) || 0; } return 0; }
+        function formatDateForRow(d,t){ if(!d && !t) return ''; if(d && t){ try{ const dt = new Date(d + 'T' + t); const dateStr = dt.toLocaleDateString(undefined, { weekday: 'short', month: 'short', day: 'numeric', year: 'numeric' }); const timeStr = dt.toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' }); return `${dateStr} <br><small>( ${timeStr} )</small>`; }catch(e){} } if(d){ try{ const dt = new Date(d); const dateStr = dt.toLocaleDateString(undefined, { weekday: 'short', month: 'short', day: 'numeric', year: 'numeric' }); return dateStr; }catch(e){} } return d || ''; }
+
+        function loadEvents(){ try { return JSON.parse(localStorage.getItem('joyful_events_v1') || '[]'); } catch(e){ return []; } }
+
+        const rowsContainer = document.getElementById('history-rows');
+        const countEl = document.getElementById('history-count');
+        const detailsPanel = document.getElementById('event-details-panel');
+        const detailsClose = document.getElementById('details-close');
+
+        function isAccomplished(evt){ try{ if(!evt || !evt.endDate) return false; const endTime = evt.endTime || '23:59'; const endIso = evt.endDate + 'T' + (endTime.length === 5 ? endTime : '23:59'); const ed = new Date(endIso); if(isNaN(ed.getTime())) return false; return ed.getTime() < Date.now(); }catch(e){ return false; } }
+
+        function render(){
+          const events = loadEvents() || [];
+          const hist = events.filter(isAccomplished).sort((a,b)=>{ try{ const ta = new Date((a.endDate||'') + 'T' + (a.endTime||'23:59')).getTime()||0; const tb = new Date((b.endDate||'') + 'T' + (b.endTime||'23:59')).getTime()||0; return tb - ta; }catch(e){ return 0; } });
+          rowsContainer.innerHTML = '';
+          hist.forEach(evt => {
+            const row = document.createElement('div');
+            row.className = 'event-row';
+            row.dataset.id = evt.id || '';
+            const regCount = Number(getNumRegistered(evt) || 0);
+            // Always render the numeric count (including 0) but only mark the
+            // cell as "has registrants" when > 0 so clicks on a displayed
+            // "0" do not open the details popup.
+            const regHtml = escapeHtml(String(regCount));
+            row.innerHTML = `
+              <div class="event-thumb">${evt.attachment ? `<img src="${evt.attachment}" style="width:48px;height:48px;border-radius:50%;object-fit:cover">` : ''}</div>
+              <div class="event-name">${escapeHtml(evt.title || '')}</div>
+              <div>${formatDateForRow(evt.startDate, evt.startTime)}</div>
+              <div>${formatDateForRow(evt.endDate, evt.endTime)}</div>
+              <div style="text-align:center">${regHtml}</div>
+            `;
+            try{
+              const regCell = row.children[4];
+              if(regCell){
+                if(regCount > 0){
+                  regCell.setAttribute('data-has-registrants','1');
+                  regCell.style.cursor = 'pointer';
+                  regCell.title = 'View registrants';
+                }else{
+                  // mark explicitly as not actionable to keep rendering consistent
+                  regCell.setAttribute('data-has-registrants','0');
+                  regCell.style.cursor = '';
+                  regCell.title = '';
+                }
+              }
+            }catch(_e){/* ignore DOM annotation errors */}
+            row.addEventListener('click', (e)=>{
+              if(e.target.closest('button') || e.target.closest('a')) return;
+              try{
+                  const regCell = row.children[4];
+                if(regCell && regCell.contains(e.target)){
+                  // Only consider the explicit data attribute when deciding
+                  // whether the cell has registrants. We intentionally render
+                  // the numeric '0' text, so checking textContent would be
+                  // true for zero — use the attribute value '1' to indicate
+                  // actionability.
+                  const has = regCell.getAttribute('data-has-registrants') === '1';
+                    if(!has) return;
+                }
+              }catch(_e){/* ignore and continue */}
+              showEventDetails(evt);
+            });
+            rowsContainer.appendChild(row);
+          });
+          countEl.textContent = `Displaying ${hist.length} accomplished event${hist.length===1?'':'s'}`;
+        }
+
+        async function showEventDetails(evt){
+          try{
+            if(!evt) return;
+            const titleEl = document.getElementById('details-title');
+            const nameRow = document.getElementById('details-name') ? document.getElementById('details-name').closest('.details-row') : null;
+            const startRow = document.getElementById('details-start') ? document.getElementById('details-start').closest('.details-row') : null;
+            const endRow = document.getElementById('details-end') ? document.getElementById('details-end').closest('.details-row') : null;
+            const regRow = document.getElementById('details-registered') ? document.getElementById('details-registered').closest('.details-row') : null;
+
+            function showRegularDetails(){
+              try{
+                if(titleEl) titleEl.textContent = 'Event details';
+                if(nameRow) nameRow.style.display = '';
+                if(startRow) startRow.style.display = '';
+                if(endRow) endRow.style.display = '';
+                if(regRow) regRow.style.display = '';
+                const name = document.getElementById('details-name');
+                const start = document.getElementById('details-start');
+                const end = document.getElementById('details-end');
+                const reg = document.getElementById('details-registered');
+                if(name) name.textContent = evt.title || '';
+                if(start) start.innerHTML = formatDateForRow(evt.startDate, evt.startTime) || '';
+                if(end) end.innerHTML = formatDateForRow(evt.endDate, evt.endTime) || '';
+                if(reg) reg.textContent = String(getNumRegistered(evt) || 0);
+                if(detailsPanel){ detailsPanel.style.display = 'block'; detailsPanel.setAttribute('aria-hidden','false'); }
+              }catch(e){ console.warn('showRegularDetails failed', e); }
+            }
+
+            // attempt to read registrants from Firebase (try to import if needed)
+            try{
+              let mod = null, dbmod = null;
+              try{ mod = await import('./firebase-init.js'); dbmod = await import('https://www.gstatic.com/firebasejs/9.22.2/firebase-database.js'); }catch(_){ /* ignore */ }
+              if(mod && dbmod){
+                try{
+                  const regRef = dbmod.ref(mod.rtdb, 'event_registrations/' + evt.id);
+                  const snap = await dbmod.get(regRef);
+                  const items = [];
+                  if(snap && (typeof snap.exists === 'function' ? snap.exists() : !!snap)){
+                    const val = snap.val ? snap.val() : snap;
+                    if(val && typeof val === 'object'){
+                      Object.keys(val).forEach(k => {
+                        const entry = val[k];
+                        if(entry && typeof entry === 'object'){
+                          const name = entry.name || entry.displayName || entry.fullName || entry.email || entry.userName || entry.username || entry.label;
+                          items.push(name || k);
+                        }else{
+                          items.push(String(entry || k));
+                        }
+                      });
+                    }
+                  }
+                  if(items.length){
+                    if(titleEl) titleEl.textContent = 'Registrants';
+                    if(nameRow) nameRow.style.display = '';
+                    if(startRow) startRow.style.display = 'none';
+                    if(endRow) endRow.style.display = 'none';
+                    if(regRow) regRow.style.display = 'none';
+                    const nameSpan = document.getElementById('details-name');
+                    if(nameSpan) nameSpan.innerHTML = '<ul style="padding-left:18px;margin:0">' + items.map(n => '<li style="margin:6px 0">' + escapeHtml(n) + '</li>').join('') + '</ul>';
+                    if(detailsPanel){ detailsPanel.style.display = 'block'; detailsPanel.setAttribute('aria-hidden', 'false'); }
+                    return;
+                  }
+                }catch(err){ console.warn('Failed to load registrants in history page', err); }
+              }
+            }catch(e){ console.warn('Could not initialize firebase for registrants:', e); }
+
+            // fallback to regular details
+            showRegularDetails();
+          }catch(e){ console.warn('showEventDetails error', e); }
+        }
+        function hideEventDetails(){ if(detailsPanel){ detailsPanel.style.display = 'none'; detailsPanel.setAttribute('aria-hidden','true'); } }
+        detailsClose && detailsClose.addEventListener('click', hideEventDetails);
+        document.addEventListener('keydown', (e)=>{ if(e.key === 'Escape') hideEventDetails(); });
+
+        render();
+      });
+    </script>
+  </body>
+</html>

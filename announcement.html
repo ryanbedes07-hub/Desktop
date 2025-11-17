@@ -1,0 +1,431 @@
+<!doctype html>
+<html>
+  <head>
+    <meta charset="utf-8" />
+    <meta http-equiv="X-UA-Compatible" content="IE=edge" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>Announcement — Joyful Desktop App</title>
+    <link rel="stylesheet" href="node_modules/bootstrap/dist/css/bootstrap.min.css">
+    <script src="node_modules/@iconify/iconify/dist/iconify.min.js"></script>
+    <style>
+      :root{--bg1:#f6f8fb;--card:#fff;--accent:#1e66d6}
+      html,body{height:100%;}
+      body{font-family: system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial; margin:0; background:var(--bg1);}
+      .app {display:flex; min-height:100vh}
+      .sidebar{width:260px; background:#fff; border-right:1px solid rgba(0,0,0,0.04); padding:28px 18px}
+      .logo{display:flex; align-items:center; gap:12px; margin-bottom:22px}
+      .logo .mark{width:56px;height:56px;border-radius:999px;background:linear-gradient(180deg,var(--accent),#2f8ff6);display:flex;align-items:center;justify-content:center;color:#fff;font-weight:700}
+      .nav-item{display:flex;align-items:center;gap:12px;padding:12px 14px;border-radius:8px;color:#222;margin-bottom:8px}
+      .nav-item.active{background:linear-gradient(90deg,#1e66d6 0%, #2f8ff6 100%);color:#fff}
+      .content{flex:1;padding:22px}
+      .header{display:flex;align-items:center;justify-content:space-between;margin-bottom:18px}
+      .controls{display:flex;gap:12px;align-items:center}
+      .actions{display:flex;gap:10px}
+      .card-ann{display:flex;gap:18px;align-items:stretch;background:#fff;padding:14px;border-radius:6px;box-shadow:0 6px 18px rgba(15,23,42,0.04);margin-bottom:14px}
+      .card-ann .date{width:110px;text-align:center;border-right:1px solid #f3f4f6;padding-right:12px;color:#6b7280}
+      .card-ann h4{margin:0 0 6px 0}
+      .card-ann p{margin:0;color:#6b7280}
+  .card-ann.selected{box-shadow:0 0 0 3px rgba(59,130,246,0.12);border-left:4px solid #3b82f6;background:#f8fbff}
+  .radio-wrap input.ann-select{display:none}
+  body.select-mode .radio-wrap input.ann-select{display:block;width:18px;height:18px}
+      .radio-wrap{display:flex;align-items:center;justify-content:center;width:48px}
+      .pagination-wrap{display:flex;justify-content:space-between;align-items:center;margin-top:12px}
+      @media (max-width:900px){.sidebar{display:none}}
+    </style>
+  </head>
+  <body>
+    <div class="app">
+      <aside class="sidebar">
+        <div class="logo">
+          <div class="mark">J</div>
+          <div>
+            <div style="font-weight:700">Joyful Church</div>
+            <div style="font-size:12px;color:#6b7280">Admin panel</div>
+          </div>
+        </div>
+        <nav>
+          <a class="nav-item" href="dashboard.html"><span class="iconify" data-icon="mdi:view-dashboard" data-inline="false"></span><span>Dashboard</span></a>
+          <a class="nav-item" href="events.html"><span class="iconify" data-icon="mdi:calendar" data-inline="false"></span><span>Event</span></a>
+          <a class="nav-item" href="members.html"><span class="iconify" data-icon="mdi:account-group" data-inline="false"></span><span>Member List</span></a>
+          <a class="nav-item" href="attendance-list.html"><span class="iconify" data-icon="mdi:account-check" data-inline="false"></span><span>Attendance List</span></a>
+          <a class="nav-item active" href="announcement.html"><span class="iconify" data-icon="mdi:bullhorn" data-inline="false"></span><span>Announcement</span></a>
+          <a class="nav-item" href="register-list.html"><span class="iconify" data-icon="mdi:account" data-inline="false"></span><span>Register List</span></a>
+          <a class="nav-item" href="PrayerRequest.html"><span class="iconify" data-icon="mdi:message-text" data-inline="false"></span><span>Prayer Requests</span></a>
+        </nav>
+      </aside>
+
+      <main class="content">
+  <!-- top navbar removed -->
+        <div class="header">
+          <h2 style="margin:0">Announcement</h2>
+          <div class="controls">
+            <div class="actions">
+              <button id="open-announce-btn" class="btn btn-primary" style="background:#0b63d6;border:0"><span class="iconify" data-icon="mdi:bullhorn" data-inline="false"></span></button>
+              <button id="bulk-delete-btn" class="btn btn-outline-danger" title="Delete announcements" style="margin-left:8px;"> <span class="iconify" data-icon="mdi:trash-can-outline" data-inline="false"></span></button>
+              <button id="bulk-cancel-btn" class="btn btn-outline-secondary" title="Cancel selection" style="margin-left:8px;display:none">Cancel</button>
+            </div>
+          </div>
+        </div>
+
+        <div id="announcements-list">
+          <!-- announcements will be injected here from Firebase -->
+          <div class="pagination-wrap">
+            <div id="ann-count" style="color:#6b7280">Loading…</div>
+            <div><button class="btn btn-sm">❮</button> <button class="btn btn-sm">❯</button></div>
+          </div>
+        </div>
+      </main>
+    </div>
+  
+    <!-- Announcement Modal -->
+    <div id="announce-modal" style="display:none;position:fixed;inset:0;background:rgba(0,0,0,0.25);backdrop-filter:blur(2px);align-items:center;justify-content:center;padding:40px;z-index:1300">
+      <div style="width:760px;background:#fff;border-radius:12px;padding:24px;box-shadow:0 20px 60px rgba(15,23,42,0.2);position:relative;">
+        <button id="close-announ" style="position:absolute;right:14px;top:10px;background:transparent;border:0;font-size:20px">✖</button>
+        <h2 style="margin-top:0">Announcement</h2>
+        <p style="color:#6b7280">Fill in the subject and body of your church announcement, then press Announce. Once posted, all members will instantly receive a notification on their mobile application.</p>
+        <div style="margin-top:12px">
+          <label style="font-weight:600">Announcement Title</label>
+          <input id="announce-subject" class="form-control" placeholder="Announcement Title" />
+        </div>
+        <div style="margin-top:12px">
+          <label style="font-weight:600">Announcement Message</label>
+          <textarea id="announce-body" class="form-control" rows="6" placeholder="Write your announcement..."></textarea>
+        </div>
+        <div style="display:flex;justify-content:flex-end;gap:12px;margin-top:16px">
+          <button id="cancel-announ" class="btn btn-outline-secondary">Cancel</button>
+          <button id="publish-announ" class="btn btn-primary">Publish</button>
+        </div>
+      </div>
+    </div>
+    
+    <!-- Delete Confirmation Modal -->
+    <div id="delete-confirm-modal" style="display:none;position:fixed;inset:0;background:rgba(0,0,0,0.25);backdrop-filter:blur(2px);align-items:center;justify-content:center;padding:40px;z-index:1350">
+      <div style="width:420px;background:#fff;border-radius:12px;padding:22px;box-shadow:0 20px 60px rgba(15,23,42,0.2);text-align:center;">
+        <h3 style="margin:6px 0 10px">Delete Announcement</h3>
+        <p id="delete-confirm-text" style="color:#374151">Are you sure you want to delete the selected announcement(s)? This action cannot be undone.</p>
+        <div style="display:flex;justify-content:center;gap:12px;margin-top:16px">
+          <button id="delete-cancel-btn" class="btn btn-outline-secondary">No, Keep it.</button>
+          <button id="delete-confirm-btn" class="btn btn-danger">Yes, Delete!</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Success Modal -->
+    <div id="success-modal" style="display:none;position:fixed;inset:0;background:rgba(0,0,0,0.12);align-items:center;justify-content:center;padding:40px;z-index:1360">
+      <div style="width:420px;background:#fff;border-radius:12px;padding:22px;box-shadow:0 20px 60px rgba(15,23,42,0.15);text-align:center;">
+        <div style="width:72px;height:72px;background:#fff;border-radius:999px;display:flex;align-items:center;justify-content:center;margin:0 auto 8px;border:4px solid #1e66d6;color:#1e66d6;font-size:34px">✔</div>
+        <h3 style="color:#1e66d6;margin:6px 0 10px">Success</h3>
+        <p id="success-text" style="color:#374151">Announcement has been created. Check the announcement list.</p>
+        <div style="display:flex;justify-content:center;gap:12px;margin-top:16px">
+          <button id="success-ok-btn" class="btn btn-primary" style="background:#1e66d6">Ok</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Error Modal -->
+    <div id="error-modal" style="display:none;position:fixed;inset:0;background:rgba(0,0,0,0.12);align-items:center;justify-content:center;padding:40px;z-index:1365">
+      <div style="width:420px;background:#fff;border-radius:12px;padding:22px;box-shadow:0 20px 60px rgba(15,23,42,0.15);text-align:center;">
+        <div style="width:72px;height:72px;background:#fff;border-radius:999px;display:flex;align-items:center;justify-content:center;margin:0 auto 8px;background:#ef4444;color:#fff;font-size:34px">✖</div>
+        <h3 style="color:#ef4444;margin:6px 0 10px">Error</h3>
+        <p id="error-text" style="color:#374151">Unable to create announcement. Please fill in all required fields.</p>
+        <div style="display:flex;justify-content:center;gap:12px;margin-top:16px">
+          <button id="error-try-btn" class="btn btn-danger" style="background:#ef4444;border-radius:999px;padding:8px 20px">Try again</button>
+        </div>
+      </div>
+    </div>
+  </div>
+  </body>
+    <script>
+      document.addEventListener('DOMContentLoaded', function(){
+          const openBtn = document.getElementById('open-announce-btn');
+        const modal = document.getElementById('announce-modal');
+        const closeBtn = document.getElementById('close-announ');
+        const cancelBtn = document.getElementById('cancel-announ');
+        const publishBtn = document.getElementById('publish-announ');
+        const subjInput = document.getElementById('announce-subject');
+        const bodyInput = document.getElementById('announce-body');
+          const bulkDeleteBtn = document.getElementById('bulk-delete-btn');
+
+          function setSelectMode(enabled){
+            if(enabled) document.body.classList.add('select-mode'); else document.body.classList.remove('select-mode');
+            // show/hide checkboxes handled by CSS, but ensure selected class cleared when disabling
+            if(!enabled){ document.querySelectorAll('.card-ann.selected').forEach(c=>c.classList.remove('selected')); document.querySelectorAll('.ann-select').forEach(cb=>cb.checked=false); }
+            // show/hide cancel button and toggle create button visibility for clarity
+            try{
+              const cancelBtn = document.getElementById('bulk-cancel-btn');
+              const createBtn = document.getElementById('open-announce-btn');
+              if(cancelBtn) cancelBtn.style.display = enabled ? 'inline-block' : 'none';
+              if(createBtn) createBtn.style.display = enabled ? 'none' : 'inline-block';
+            }catch(e){}
+          }
+
+          function getSelectedCards(){ return Array.from(document.querySelectorAll('.ann-select')).filter(cb=>cb.checked).map(cb=>cb.closest('.card-ann')); }
+
+        if(openBtn && modal){
+          function openModal(){ modal.style.display = 'flex'; document.body.style.overflow = 'hidden'; subjInput && subjInput.focus(); }
+          function closeModal(){ modal.style.display = 'none'; document.body.style.overflow = ''; }
+
+          openBtn.addEventListener('click', openModal);
+          closeBtn && closeBtn.addEventListener('click', closeModal);
+          cancelBtn && cancelBtn.addEventListener('click', closeModal);
+          modal.addEventListener('click', (e)=>{ if(e.target === modal) closeModal(); });
+
+          // Publish: validate then write to Firebase RTDB under 'Announcements'
+          publishBtn && publishBtn.addEventListener('click', async ()=>{
+            const title = subjInput ? subjInput.value.trim() : '';
+            const body = bodyInput ? bodyInput.value.trim() : '';
+            const successModal = document.getElementById('success-modal');
+            const errorModal = document.getElementById('error-modal');
+            if(!title || !body){
+              // show error modal
+              if(errorModal){ errorModal.style.display = 'flex'; document.body.style.overflow = 'hidden'; subjInput && subjInput.focus(); }
+              else { alert('Please fill in all required fields.'); subjInput && subjInput.focus(); }
+              return;
+            }
+
+            try{
+              // write announcement to RTDB (detect path first)
+              const mod = await import('./firebase-init.js');
+              const dbmod = await import('https://www.gstatic.com/firebasejs/9.22.2/firebase-database.js');
+              const rtdb = mod.rtdb;
+              const ref = dbmod.ref;
+              const push = dbmod.push;
+              const set = dbmod.set;
+
+              // detect announcements path (common variants) or default to 'Announcements'
+              const candidates = ['Announcements','announcements','Announcement','announcement'];
+              let announcementsPath = 'Announcements';
+              for(const p of candidates){
+                try{
+                  const snap = await dbmod.get(dbmod.ref(rtdb, p));
+                  if(snap && (typeof snap.exists === 'function' ? snap.exists() : !!snap.val())){ announcementsPath = p; break; }
+                }catch(e){ /* ignore */ }
+              }
+
+              const announcementsRef = ref(rtdb, announcementsPath);
+              const newRef = push(announcementsRef);
+              const now = Date.now();
+              const timeStr = new Date(now).toLocaleTimeString(undefined,{hour:'numeric',minute:'2-digit'});
+              const payload = {
+                title: title,
+                body: body,
+                ts: now,
+                time: timeStr
+              };
+              await set(newRef, payload);
+
+              // clear inputs and show success modal (close announce modal first)
+              subjInput.value = ''; bodyInput.value = ''; closeModal();
+              if(successModal){ successModal.style.display = 'flex'; document.body.style.overflow = 'hidden'; }
+            }catch(err){
+              console.error('Publish announcement error:', err);
+              if(errorModal){ errorModal.style.display = 'flex'; document.body.style.overflow = 'hidden'; }
+              else { alert('Unable to publish announcement.'); }
+            }
+          });
+
+          // Load announcements from RTDB and render; keep realtime updates
+          (async function loadAnnouncements(){
+            try{
+              const mod = await import('./firebase-init.js');
+              const dbmod = await import('https://www.gstatic.com/firebasejs/9.22.2/firebase-database.js');
+              const rtdb = mod.rtdb;
+              const ref = dbmod.ref;
+              const get = dbmod.get;
+              const onValue = dbmod.onValue;
+              // detect announcements path (common variants)
+              const candidates = ['Announcements','announcements','Announcement','announcement'];
+              let announcementsPath = 'Announcements';
+              for(const p of candidates){
+                try{
+                  const snap = await get(ref(rtdb, p));
+                  if(snap && (typeof snap.exists === 'function' ? snap.exists() : !!snap.val())){ announcementsPath = p; break; }
+                }catch(e){ /* ignore */ }
+              }
+              const announcementsRef = ref(rtdb, announcementsPath);
+
+              function renderList(data){
+                // container is the dedicated announcements list wrapper
+                const container = document.getElementById('announcements-list');
+                if(!container) return;
+                // remove existing dynamic cards (keep pagination inside this container)
+                container.querySelectorAll('.card-ann').forEach(n => n.remove());
+
+                const pagination = container.querySelector('.pagination-wrap');
+                const countEl = document.getElementById('ann-count');
+                const list = data || [];
+                // update pagination/count
+                if(countEl) countEl.textContent = `Displaying ${list.length} Out of ${list.length}`;
+                if(list.length === 0){
+                  // nothing to render below pagination
+                  return;
+                }
+
+                list.forEach(item =>{
+                  const card = document.createElement('div'); card.className = 'card-ann';
+                  // store the announcement id on the card for deletion
+                  if(item && item.id) card.dataset.id = item.id;
+                    // friendly date/time formatting for the left column
+                    const ts = item.ts ? Number(item.ts) : Date.now();
+                    const d = new Date(ts);
+                    const now = new Date();
+                    let dateLabel = '';
+                    let timeLabel = '';
+                    try{
+                      const sameDay = d.getFullYear() === now.getFullYear() && d.getMonth() === now.getMonth() && d.getDate() === now.getDate();
+                      if(sameDay){
+                        dateLabel = 'Today';
+                        timeLabel = d.toLocaleTimeString(undefined,{hour:'numeric',minute:'2-digit'});
+                      }else if(d.getFullYear() === now.getFullYear()){
+                        dateLabel = d.toLocaleDateString(undefined,{month:'short',day:'numeric'}); // e.g. Aug 30
+                        timeLabel = d.toLocaleTimeString(undefined,{hour:'numeric',minute:'2-digit'});
+                      }else{
+                        dateLabel = d.toLocaleDateString(undefined,{month:'short',day:'numeric'}); // e.g. Dec 29
+                        timeLabel = String(d.getFullYear());
+                      }
+                    }catch(e){ dateLabel = new Date(item.ts || Date.now()).toLocaleDateString(); timeLabel = item.time || ''; }
+
+                    card.innerHTML = `
+                      <div class="radio-wrap"><input class="ann-select" type="checkbox" /></div>
+                      <div class="date"><div style="font-weight:700">${escapeHtml(dateLabel)}</div><div>${escapeHtml(timeLabel)}</div></div>
+                      <div style="flex:1">
+                        <h4>${escapeHtml(item.title)}</h4>
+                        <p>${escapeHtml(item.body)}</p>
+                      </div>
+                    `;
+                  // insert before pagination element so pagination stays at the bottom
+                  if(pagination) pagination.before(card); else container.appendChild(card);
+                  const cb = card.querySelector('.ann-select'); if(cb) cb.addEventListener('change', ()=>{ if(cb.checked) card.classList.add('selected'); else card.classList.remove('selected'); });
+                });
+              }
+
+              // initial load
+              const snap = await get(announcementsRef);
+              const list = [];
+              if(snap && (typeof snap.exists === 'function' ? snap.exists() : !!snap.val())){
+                const data = snap.val();
+                Object.keys(data).forEach(k => { const v = data[k]; v.id = k; list.push(v); });
+                // sort by ts desc
+                list.sort((a,b)=> (b.ts||0) - (a.ts||0));
+              }
+              renderList(list);
+
+              // realtime updates
+              try{ onValue(announcementsRef, (s)=>{
+                const arr = [];
+                const d = s.val();
+                if(d){ Object.keys(d).forEach(k=>{ const v = d[k]; v.id = k; arr.push(v); }); arr.sort((a,b)=> (b.ts||0) - (a.ts||0)); }
+                renderList(arr);
+              }); }catch(e){ /* ignore realtime attach errors */ }
+
+            }catch(err){ console.warn('Could not load announcements from Firebase:', err); }
+          })();
+        }
+
+        // Bulk delete: toggle select mode and delete chosen items (show modal confirmation)
+        const deleteModal = document.getElementById('delete-confirm-modal');
+        const deleteCancelBtn = document.getElementById('delete-cancel-btn');
+        const deleteConfirmBtn = document.getElementById('delete-confirm-btn');
+
+        if(bulkDeleteBtn){
+          bulkDeleteBtn.addEventListener('click', ()=>{
+            const isSelect = document.body.classList.contains('select-mode');
+            const createBtn = document.getElementById('open-announce-btn');
+            if(!isSelect){
+              // enable select mode
+              setSelectMode(true);
+              // attach change handlers
+              document.querySelectorAll('.ann-select').forEach(cb=>{
+                cb.addEventListener('change', ()=>{ const card = cb.closest('.card-ann'); if(cb.checked) card.classList.add('selected'); else card.classList.remove('selected'); });
+              });
+              return;
+            }
+
+            // already in select mode -> show modal confirm for deletion
+            const selected = getSelectedCards();
+            if(!selected.length){ alert('No announcements selected'); return; }
+            if(deleteModal){
+              deleteModal.style.display = 'flex'; document.body.style.overflow = 'hidden';
+              // update message
+              const txt = document.getElementById('delete-confirm-text'); if(txt) txt.textContent = `Are you sure you want to delete ${selected.length} announcement(s)? This action cannot be undone.`;
+            } else {
+              if(!confirm(`Delete ${selected.length} announcement(s)? This cannot be undone.`)) return;
+              // attempt to delete from Firebase then remove from DOM
+              (async function(){
+                try{
+                  const mod = await import('./firebase-init.js');
+                  const dbmod = await import('https://www.gstatic.com/firebasejs/9.22.2/firebase-database.js');
+                  const rtdb = mod.rtdb;
+                  const ref = dbmod.ref;
+                  const remove = dbmod.remove;
+                  const get = dbmod.get;
+                  // try to detect announcements path or use default
+                  const candidates = ['Announcements','announcements','Announcement','announcement'];
+                  let announcementsPath = 'Announcements';
+                  for(const p of candidates){
+                    try{ const s = await get(ref(rtdb,p)); if(s && (typeof s.exists === 'function' ? s.exists() : !!s.val())){ announcementsPath = p; break; } }catch(e){}
+                  }
+                  for(const c of selected){
+                    try{ const id = c.dataset && c.dataset.id ? c.dataset.id : null; if(id){ await remove(ref(rtdb, announcementsPath + '/' + id)); } }catch(e){ console.warn('failed to remove announcement', e); }
+                    try{ c.remove(); }catch(_){}
+                  }
+                }catch(err){ console.warn('bulk delete fallback failed', err); selected.forEach(c=>c.remove()); }
+                setSelectMode(false);
+              })();
+            }
+          });
+        }
+
+        // cancel bulk selection without deleting
+        const bulkCancelBtn = document.getElementById('bulk-cancel-btn');
+        if(bulkCancelBtn){
+          bulkCancelBtn.addEventListener('click', ()=>{
+            setSelectMode(false);
+            // ensure delete modal hidden if open
+            const dm = document.getElementById('delete-confirm-modal'); if(dm){ dm.style.display='none'; }
+            document.body.style.overflow = '';
+          });
+        }
+
+  if(deleteCancelBtn){ deleteCancelBtn.addEventListener('click', ()=>{ const deleteModal = document.getElementById('delete-confirm-modal'); deleteModal.style.display='none'; document.body.style.overflow=''; setSelectMode(false); }); }
+        if(deleteConfirmBtn){ deleteConfirmBtn.addEventListener('click', async ()=>{
+          const selected = getSelectedCards();
+          if(!selected.length){ const dm = document.getElementById('delete-confirm-modal'); if(dm){ dm.style.display='none'; document.body.style.overflow=''; } setSelectMode(false); return; }
+          // attempt to delete selected announcements from Firebase then remove them from DOM
+          try{
+            const mod = await import('./firebase-init.js');
+            const dbmod = await import('https://www.gstatic.com/firebasejs/9.22.2/firebase-database.js');
+            const rtdb = mod.rtdb;
+            const ref = dbmod.ref;
+            const remove = dbmod.remove;
+            const get = dbmod.get;
+            const candidates = ['Announcements','announcements','Announcement','announcement'];
+            let announcementsPath = 'Announcements';
+            for(const p of candidates){
+              try{ const s = await get(ref(rtdb,p)); if(s && (typeof s.exists === 'function' ? s.exists() : !!s.val())){ announcementsPath = p; break; } }catch(e){}
+            }
+            for(const c of selected){
+              try{
+                const id = c.dataset && c.dataset.id ? c.dataset.id : null;
+                if(id){ await remove(ref(rtdb, announcementsPath + '/' + id)); }
+              }catch(e){ console.warn('Failed to remove announcement from RTDB', e); }
+              try{ c.remove(); }catch(e){ /* ignore DOM removal errors */ }
+            }
+          }catch(err){ console.warn('Delete announcements failed', err); }
+          const deleteModal = document.getElementById('delete-confirm-modal'); if(deleteModal){ deleteModal.style.display = 'none'; }
+          document.body.style.overflow=''; setSelectMode(false);
+        }); }
+
+  // Success/Error modal buttons
+  const successModal = document.getElementById('success-modal');
+  const successOkBtn = document.getElementById('success-ok-btn');
+  const errorModal = document.getElementById('error-modal');
+  const errorTryBtn = document.getElementById('error-try-btn');
+
+  if(successOkBtn){ successOkBtn.addEventListener('click', ()=>{ if(successModal) successModal.style.display='none'; document.body.style.overflow=''; const createBtn = document.getElementById('open-announce-btn'); if(createBtn) createBtn.style.display='inline-block'; }); }
+  if(errorTryBtn){ errorTryBtn.addEventListener('click', ()=>{ if(errorModal) errorModal.style.display='none'; document.body.style.overflow=''; subjInput && subjInput.focus(); }); }
+
+        function escapeHtml(s){ return (s||'').replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;'); }
+      });
+    </script>
+</html>

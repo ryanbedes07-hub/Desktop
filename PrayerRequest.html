@@ -1,0 +1,393 @@
+<!doctype html>
+<html>
+  <head>
+    <meta charset="utf-8" />
+    <meta http-equiv="X-UA-Compatible" content="IE=edge" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>Prayer Requests — Joyful Desktop App</title>
+    <link rel="stylesheet" href="node_modules/bootstrap/dist/css/bootstrap.min.css">
+    <script src="node_modules/@iconify/iconify/dist/iconify.min.js"></script>
+    <style>
+      :root{--bg1:#f6f8fb;--card:#fff;--accent:#1e66d6}
+      html,body{height:100%;}
+      body{font-family: system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial; margin:0; background:var(--bg1);}
+      .app {display:flex; min-height:100vh}
+      .sidebar{width:260px; background:#fff; border-right:1px solid rgba(0,0,0,0.04); padding:28px 18px}
+      .logo{display:flex; align-items:center; gap:12px; margin-bottom:22px}
+      .logo .mark{width:56px;height:56px;border-radius:999px;background:linear-gradient(180deg,var(--accent),#2f8ff6);display:flex;align-items:center;justify-content:center;color:#fff;font-weight:700}
+      .nav-item{display:flex;align-items:center;gap:12px;padding:12px 14px;border-radius:8px;color:#222;margin-bottom:8px}
+      .nav-item.active{background:linear-gradient(90deg,#1e66d6 0%, #2f8ff6 100%);color:#fff}
+      .content{flex:1;padding:22px}
+      .header{display:flex;align-items:center;justify-content:space-between;margin-bottom:18px}
+      .controls{display:flex;gap:12px;align-items:center}
+      .table-wrap{background:#fff;padding:18px;border-radius:12px;box-shadow:0 6px 18px rgba(15,23,42,0.04);min-height:420px}
+      table.prayer{width:100%;border-collapse:collapse}
+      table.prayer th, table.prayer td{padding:12px 10px;text-align:left;border-bottom:1px solid #f3f4f6}
+      table.prayer th{color:#6b7280;font-weight:700}
+  /* action buttons for admin (approve/deny) */
+  .pr-actions{display:flex;flex-direction:column;gap:10px;align-items:center}
+  /* pill-style approve/deny buttons (larger, rounded, elevated) */
+  .pr-action{padding:10px 26px;border-radius:12px;border:none;cursor:pointer;min-width:120px;font-size:15px;display:inline-block;box-shadow:0 10px 22px rgba(15,23,42,0.08);font-weight:600}
+  .pr-action:focus{outline:2px solid rgba(0,0,0,0.06)}
+  .pr-approve{background:#10b981;color:#fff}
+  .pr-approve:hover{filter:brightness(0.98);transform:translateY(-1px)}
+  .pr-deny{background:#ef4444;color:#fff}
+  .pr-deny:hover{filter:brightness(0.98);transform:translateY(-1px)}
+      .pagination-wrap{display:flex;justify-content:space-between;align-items:center;margin-top:12px}
+      @media (max-width:900px){.sidebar{display:none}}
+    </style>
+  </head>
+  <body>
+    <div class="app">
+      <aside class="sidebar">
+        <div class="logo">
+          <div class="mark">J</div>
+          <div>
+            <div style="font-weight:700">Joyful Church</div>
+            <div style="font-size:12px;color:#6b7280">Admin panel</div>
+          </div>
+        </div>
+        <nav>
+          <a class="nav-item" href="dashboard.html"><span class="iconify" data-icon="mdi:view-dashboard" data-inline="false"></span><span>Dashboard</span></a>
+          <a class="nav-item" href="events.html"><span class="iconify" data-icon="mdi:calendar" data-inline="false"></span><span>Event</span></a>
+          <a class="nav-item" href="members.html"><span class="iconify" data-icon="mdi:account-group" data-inline="false"></span><span>Member List</span></a>
+          <a class="nav-item" href="attendance-list.html"><span class="iconify" data-icon="mdi:account-check" data-inline="false"></span><span>Attendance List</span></a>
+          <a class="nav-item" href="announcement.html"><span class="iconify" data-icon="mdi:bullhorn" data-inline="false"></span><span>Announcement</span></a>
+          <a class="nav-item" href="register-list.html"><span class="iconify" data-icon="mdi:account" data-inline="false"></span><span>Register List</span></a>
+          <a class="nav-item active" href="PrayerRequest.html"><span class="iconify" data-icon="mdi:message-text" data-inline="false"></span><span>Prayer Requests</span></a>
+        </nav>
+      </aside>
+
+      <main class="content">
+        <div class="header">
+          <h2 style="margin:0">Prayer Requests</h2>
+          <div class="controls">
+              <!-- category filter removed -->
+              <!-- sort control removed -->
+              <div style="width:360px;"><input id="search-input" class="form-control" placeholder="Search name, phone or message" /></div>
+          </div>
+          <!-- status tabs removed -->
+        </div>
+
+        <div class="table-wrap" id="prayer-wrap">
+          <div id="prayer-container" style="display:grid;grid-template-columns:1fr;gap:18px"></div>
+          <div class="pagination-wrap">
+            <div id="prayer-count" style="color:#6b7280">Loading requests…</div>
+          </div>
+        </div>
+      </main>
+    </div>
+
+  <script>
+  document.addEventListener('DOMContentLoaded', async function(){
+  const container = document.getElementById('prayer-container');
+  const countEl = document.getElementById('prayer-count');
+  const searchInput = document.getElementById('search-input');
+  const categoryFilter = document.getElementById('category-filter');
+  // keep the latest server snapshot locally so filters (search/category/sort) are instant
+  let lastSnapshot = {};
+
+    function escapeHtml(s){ return (s||'').toString().replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;'); }
+
+    function createTable(){
+      container.innerHTML = `
+        <div style="background:#fff;padding:18px;border-radius:12px;box-shadow:0 6px 18px rgba(15,23,42,0.04)">
+          <table class="prayer" style="width:100%;border-collapse:collapse">
+            <thead>
+                <tr style="color:#6b7280;font-weight:700;font-size:13px">
+                <th style="width:20%">Name</th>
+                <th style="width:15%">Phone Number</th>
+                <th style="width:20%">Category</th>
+                <th style="width:45%">Message</th>
+              </tr>
+            </thead>
+            <tbody id="prayer-tbody"></tbody>
+          </table>
+        </div>
+      `;
+    }
+
+    function renderRows(obj){
+      const tbody = document.getElementById('prayer-tbody');
+      if(!tbody) return;
+      // cache the latest snapshot for client-side filtering
+      lastSnapshot = obj || {};
+      // build an array of all items (unfiltered) from snapshot
+      let allItems = [];
+      Object.keys(lastSnapshot || {}).forEach(k=>{
+        const r = lastSnapshot[k] || {};
+        // determine status: prefer explicit status field, fall back to boolean flags
+        const status = (r.status && String(r.status).toLowerCase()) || (r.approved ? 'approved' : (r.denied ? 'denied' : 'pending'));
+        // support different field names used by clients: prefer 'request', then 'message' or 'note'
+        const msg = (r.request || r.message || r.note || '');
+        allItems.push({ key: k, name: r.name||r.fullName||'', phone: r.phone||r.phoneNumber||'', category: r.category||r.prayerCategory||'', message: msg, ts: r.ts||0, status });
+      });
+
+      // populate category dropdown based on available categories (keep 'All categories' first)
+      try{
+        const cats = Array.from(new Set(allItems.map(i=> (i.category||'').trim()).filter(Boolean))).sort((a,b)=> a.localeCompare(b));
+        if(categoryFilter){
+          const prev = categoryFilter.value;
+          categoryFilter.innerHTML = '<option>All categories</option>' + cats.map(c=> `<option>${escapeHtml(c)}</option>`).join('');
+          // restore previous selection if still present
+          if(prev){ try{ categoryFilter.value = prev; }catch(e){}
+        }
+        }
+      }catch(e){ /* ignore dropdown population errors */ }
+
+      // apply search filter
+      let items = allItems.slice();
+      if(searchInput && searchInput.value && searchInput.value.trim()){
+        const q = searchInput.value.trim().toLowerCase();
+        items = items.filter(i=> (i.name||'').toLowerCase().includes(q) || (i.phone||'').toLowerCase().includes(q) || (i.category||'').toLowerCase().includes(q) || (i.message||'').toLowerCase().includes(q) );
+      }
+
+      // status tabs removed — do not filter by status here
+
+      // apply category filter
+      const selCat = categoryFilter && categoryFilter.value ? categoryFilter.value.trim() : 'All categories';
+      if(selCat && selCat !== 'All categories'){
+        items = items.filter(i => (i.category||'').toLowerCase() === selCat.toLowerCase());
+      }
+
+  // default sort: newest first
+  items.sort((a,b)=> (b.ts||0) - (a.ts||0));
+
+      if(items.length === 0){ tbody.innerHTML = '<tr><td colspan="4" style="color:#6b7280;padding:12px;text-align:left">No prayer requests found.</td></tr>'; if(countEl) countEl.textContent = 'No prayer requests'; return; }
+        tbody.innerHTML = items.map(it=> {
+        const key = escapeHtml(it.key);
+        // preserve user-entered line breaks in messages by converting newlines to <br>
+        const safeMsg = escapeHtml(it.message || '').replace(/\r\n|\n/g, '<br>');
+        return `<tr data-key="${key}" data-status="${escapeHtml(it.status||'pending')}"><td style="padding:12px">${escapeHtml(it.name)}</td><td style="padding:12px">${escapeHtml(it.phone)}</td><td style="padding:12px">${escapeHtml(it.category)}</td><td style="padding:12px">${safeMsg}</td></tr>`;
+      }).join('');
+      if(countEl) countEl.textContent = `Showing ${items.length} requests`;
+    }
+
+    try{
+      const mod = await import('./firebase-init.js');
+      const dbmod = await import('https://www.gstatic.com/firebasejs/9.22.2/firebase-database.js');
+      const authmod = await import('https://www.gstatic.com/firebasejs/9.22.2/firebase-auth.js');
+      const rtdb = mod.rtdb;
+
+        try{
+          console.log('firebase-init exports:', mod);
+          console.log('rtdb instance:', rtdb);
+          if(authmod && mod.auth && !mod.auth.currentUser && authmod.signInAnonymously) await authmod.signInAnonymously(mod.auth);
+        }catch(e){ console.warn('Anonymous sign-in attempt failed', e); }
+
+      createTable();
+
+  // make nodeName and reqRef available to helper functions (avoid block-scope leakage)
+  let nodeName = 'prayerRequests';
+  let reqRef = dbmod.ref(rtdb, nodeName);
+
+      try{
+  // Use the RTDB node from your console link: 'prayerRequests'
+  // Fall back to singular 'prayerRequest' if the plural node is empty.
+  const preferredNode = 'prayerRequests';
+  const fallbackNode = 'prayerRequest';
+  // assign into the outer-scoped variables so other functions (approve/deny helpers) can access them
+  nodeName = preferredNode;
+  reqRef = dbmod.ref(rtdb, nodeName);
+        console.log('Subscribing to RTDB node', nodeName, { rtdb, reqRef });
+        // initial one-time read to populate quickly and surface errors
+        try{
+          let snapInit = await dbmod.get(reqRef);
+          // if preferred node is empty and fallback exists, switch
+          if((!snapInit || (typeof snapInit.exists === 'function' ? !snapInit.exists() : !snapInit.val()))){
+            // try fallback
+            const altRef = dbmod.ref(rtdb, fallbackNode);
+            const altSnap = await dbmod.get(altRef);
+            if(altSnap && (typeof altSnap.exists === 'function' ? altSnap.exists() : !!altSnap.val())){
+              nodeName = fallbackNode; reqRef = altRef; snapInit = altSnap;
+              console.log('Preferred node empty — using fallback node', fallbackNode);
+            }
+          }
+          const snapVal = snapInit && (typeof snapInit.val === 'function' ? snapInit.val() : snapInit);
+          console.log('Initial snapshot for', nodeName, ':', snapVal);
+          renderRows(snapVal ? snapVal : {});
+        }catch(initErr){ console.warn('Initial get for prayerRequest failed', initErr); }
+
+        if(typeof dbmod.onValue === 'function'){
+          dbmod.onValue(reqRef, (s)=>{
+            try{ const val = s && (typeof s.val === 'function' ? s.val() : s) ? (typeof s.val === 'function' ? s.val() : s) : {}; renderRows(val); }
+            catch(inner){ console.error('Error rendering', nodeName, 'snapshot', inner); }
+          }, (err)=>{ console.warn('onValue listener error for', nodeName, err); });
+        }else{
+          console.warn('dbmod.onValue is not a function; falling back to periodic fetch');
+          // fallback: poll every 5s
+          setInterval(async ()=>{
+            try{ const snap = await dbmod.get(reqRef); renderRows(snap && snap.val() ? snap.val() : {}); }catch(pollErr){ console.warn(nodeName + ' poll failed', pollErr); }
+          }, 5000);
+        }
+      }catch(e){ console.warn('subscribe to prayerRequest failed', e); container.innerHTML = '<div style="color:#991b1b;padding:18px">Failed to subscribe to prayerRequest. Check console for details.</div>'; }
+
+      // wire search input to client-side filtering (uses lastSnapshot cached by renderRows/onValue)
+      if(searchInput){
+        searchInput.addEventListener('input', ()=>{
+          try{ renderRows(lastSnapshot || {}); }catch(e){}
+        });
+      }
+      // wire category and sort selects
+      if(categoryFilter){
+        categoryFilter.addEventListener('change', ()=>{ try{ renderRows(lastSnapshot || {}); }catch(e){} });
+      }
+      // status tabs removed — no click handlers to wire
+      /* sort control removed */
+
+        // Delete controls removed — no row-deletion mode
+
+        // Approve/deny functionality removed: actions are no longer available in the UI.
+        // Buttons and handlers were intentionally removed to make prayer requests read-only
+        // from this admin interface (status tabs remain as filters only).
+
+      // New request modal handlers
+      const newBtn = document.getElementById('new-prayer-btn');
+      const modal = document.getElementById('prayer-modal');
+      const closeModalBtn = document.getElementById('close-prayer-modal');
+      const cancelBtn = document.getElementById('cancel-prayer');
+      const submitBtn = document.getElementById('submit-prayer');
+
+      function openModal(){ if(modal) { modal.style.display = 'flex'; document.body.style.overflow = 'hidden'; const n = document.getElementById('pr-name'); n && n.focus(); } }
+      function closeModal(){ if(modal){ modal.style.display = 'none'; document.body.style.overflow = ''; } }
+
+      newBtn && newBtn.addEventListener('click', openModal);
+      closeModalBtn && closeModalBtn.addEventListener('click', closeModal);
+      cancelBtn && cancelBtn.addEventListener('click', closeModal);
+
+      // design-only success/error modal helpers (copied UI behavior)
+      function showPrSuccess(msg){
+        try{
+          const el = document.getElementById('pr-success-msg'); if(el) el.textContent = msg || 'Success';
+          const m = document.getElementById('pr-success-modal'); if(m){ m.style.display = 'flex'; document.getElementById('pr-success-ok') && document.getElementById('pr-success-ok').focus(); }
+        }catch(e){ console.warn('showPrSuccess failed', e); }
+      }
+
+      function showPrError(msg){
+        try{
+          const el = document.getElementById('pr-error-msg'); if(el) el.textContent = msg || 'An error occurred';
+          const m = document.getElementById('pr-error-modal'); if(m){ m.style.display = 'flex'; document.getElementById('pr-error-try') && document.getElementById('pr-error-try').focus(); }
+        }catch(e){ console.warn('showPrError failed', e); }
+      }
+
+      // wire modal buttons
+      const prSuccessOk = document.getElementById('pr-success-ok');
+      const prErrorTry = document.getElementById('pr-error-try');
+      if(prSuccessOk){ prSuccessOk.addEventListener('click', ()=>{ const m = document.getElementById('pr-success-modal'); if(m){ m.style.display='none'; document.body.style.overflow=''; } }); }
+      if(prErrorTry){ prErrorTry.addEventListener('click', ()=>{ const m = document.getElementById('pr-error-modal'); if(m){ m.style.display='none'; document.body.style.overflow=''; } }); }
+
+      // Submit handler: pushes an entry under 'prayerRequest' only
+      submitBtn && submitBtn.addEventListener('click', async ()=>{
+        const name = (document.getElementById('pr-name') || {}).value && document.getElementById('pr-name').value.trim();
+        const phone = (document.getElementById('pr-phone') || {}).value && document.getElementById('pr-phone').value.trim();
+        const category = (document.getElementById('pr-category') || {}).value || 'General';
+        const message = (document.getElementById('pr-message') || {}).value && document.getElementById('pr-message').value.trim();
+        if(!name || !message){ alert('Name and message are required.'); return; }
+        try{
+          const nodeName = (typeof window.PRAYER_NODE === 'string' && window.PRAYER_NODE) ? window.PRAYER_NODE : 'prayerRequests';
+          // if the app ended up using a fallback earlier, prefer that
+          const writeRef = dbmod.ref(rtdb, nodeName);
+          const push = dbmod.push;
+          const set = dbmod.set;
+          const newRef = push(writeRef);
+          const payload = { name, phone: phone || '', category: category || 'General', message, ts: Date.now() };
+          await set(newRef, payload);
+          // clear and close
+          document.getElementById('pr-name').value = '';
+          document.getElementById('pr-phone').value = '';
+          document.getElementById('pr-message').value = '';
+          document.getElementById('pr-category').value = 'General';
+          closeModal();
+          // show success modal (UI only)
+          try{ showPrSuccess('Prayer request submitted.'); }catch(_){ }
+        }catch(err){ console.error('Failed to submit prayer request:', err); try{ showPrError('Failed to submit request. Check console.'); }catch(_){ alert('Failed to submit request. Check console.'); } }
+      });
+
+    }catch(e){
+      console.error('Could not initialize prayer requests view:', e);
+      container.innerHTML = '<div style="color:#991b1b;padding:18px">Error initializing prayer requests view. Check console.</div>';
+      if(countEl) countEl.textContent = 'Error';
+    }
+
+  });
+  </script>
+
+  <!-- New Prayer Request Modal -->
+  <div id="prayer-modal" style="display:none;position:fixed;inset:0;background:rgba(0,0,0,0.25);backdrop-filter:blur(2px);align-items:center;justify-content:center;padding:40px;z-index:1400">
+    <div style="width:640px;background:#fff;border-radius:12px;padding:20px;box-shadow:0 20px 60px rgba(15,23,42,0.2);position:relative;">
+      <button id="close-prayer-modal" style="position:absolute;right:12px;top:8px;background:transparent;border:0;font-size:20px">✖</button>
+      <h3 style="margin-top:0">New Prayer Request</h3>
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:8px">
+        <div>
+          <label style="font-weight:600">Name</label>
+          <input id="pr-name" class="form-control" placeholder="Full name" />
+        </div>
+        <div>
+          <label style="font-weight:600">Phone Number</label>
+          <input id="pr-phone" class="form-control" placeholder="Phone number" />
+        </div>
+        <div style="grid-column:1 / -1">
+          <label style="font-weight:600">Category</label>
+          <select id="pr-category" class="form-select">
+            <option>General</option>
+            <option>Healing</option>
+            <option>Personal</option>
+            <option>Family</option>
+            <option>Other</option>
+          </select>
+        </div>
+        <div style="grid-column:1 / -1">
+          <label style="font-weight:600">Message</label>
+          <textarea id="pr-message" class="form-control" rows="4" placeholder="Write the prayer request here..."></textarea>
+        </div>
+      </div>
+      <div style="display:flex;justify-content:flex-end;gap:12px;margin-top:12px">
+        <button id="cancel-prayer" class="btn btn-outline-secondary">Cancel</button>
+        <button id="submit-prayer" class="btn btn-primary">Submit</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Success / Error modals (design copied from attendance.html, data-free) -->
+  <div id="pr-success-modal" style="display:none;position:fixed;inset:0;align-items:center;justify-content:center;padding:40px;z-index:1400">
+    <div style="width:640px;max-width:92%;background:#fff;border-radius:16px;padding:28px;box-shadow:0 28px 60px rgba(15,23,42,0.12);text-align:center;">
+      <div id="pr-success-icon" style="width:72px;height:72px;background:#0b63d6;border-radius:999px;color:#fff;display:inline-flex;align-items:center;justify-content:center;font-size:36px;margin:0 auto 18px">✔</div>
+      <h2 style="color:#0b63d6;margin:6px 0 10px">Success</h2>
+      <p id="pr-success-msg" style="color:#6b7280;margin:0 0 18px">Your prayer request was submitted.</p>
+      <button id="pr-success-ok" style="background:#3b82f6;color:#fff;border:none;padding:12px 28px;border-radius:24px;font-weight:600">Ok</button>
+    </div>
+  </div>
+
+  <div id="pr-error-modal" style="display:none;position:fixed;inset:0;align-items:center;justify-content:center;padding:40px;z-index:1400">
+    <div style="width:640px;max-width:92%;background:#fff;border-radius:16px;padding:28px;box-shadow:0 28px 60px rgba(15,23,42,0.12);text-align:center;">
+      <div id="pr-error-icon" style="width:72px;height:72px;background:#ef4444;border-radius:999px;color:#fff;display:inline-flex;align-items:center;justify-content:center;font-size:36px;margin:0 auto 18px">✖</div>
+      <h2 id="pr-error-title" style="color:#ef4444;margin:6px 0 10px">Error</h2>
+      <p id="pr-error-msg" style="color:#6b7280;margin:0 0 18px">Unable to submit prayer request. Please try again.</p>
+      <button id="pr-error-try" style="background:#ef4444;color:#fff;border:none;padding:12px 28px;border-radius:24px;font-weight:600">Try again</button>
+    </div>
+  </div>
+
+  <!-- Confirm modal (replaces window.confirm) -->
+  <div id="pr-confirm-modal" style="display:none;position:fixed;inset:0;background:rgba(0,0,0,0.25);backdrop-filter:blur(2px);align-items:center;justify-content:center;padding:40px;z-index:1500">
+    <div style="width:480px;max-width:92%;background:#fff;border-radius:12px;padding:20px;box-shadow:0 20px 60px rgba(15,23,42,0.16);position:relative;text-align:left">
+      <h3 id="pr-confirm-title" style="margin:0 0 12px;font-size:18px">Confirm</h3>
+      <p id="pr-confirm-message" style="color:#374151;margin:0 0 18px">Are you sure?</p>
+      <div style="display:flex;justify-content:flex-end;gap:12px">
+        <button id="pr-confirm-cancel" class="btn btn-outline-secondary">Cancel</button>
+        <button id="pr-confirm-ok" class="btn btn-primary">Ok</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    try{
+      if(window.electronAPI && typeof window.electronAPI.setMenuBarVisibility === 'function'){
+        window.electronAPI.setMenuBarVisibility(false);
+      } else if (window.require){
+        try{ const { remote } = window.require('electron'); const w = remote && remote.getCurrentWindow && remote.getCurrentWindow(); if(w && typeof w.setMenuBarVisibility === 'function') w.setMenuBarVisibility(false); }catch(e){}
+      }
+    }catch(e){}
+  </script>
+
+  </body>
+</html>

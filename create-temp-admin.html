@@ -1,0 +1,58 @@
+<!doctype html>
+<html>
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>Create temp admin</title>
+  </head>
+  <body>
+    <h3>Create temporary admin account</h3>
+    <p>This will create a user with email <strong>admin@example.com</strong> and password <strong>admin</strong>.</p>
+    <button id="create">Create temp admin</button>
+    <pre id="out"></pre>
+
+    <script type="module">
+      import LocalAuth from './local-auth.js';
+
+      const out = document.getElementById('out');
+      document.getElementById('create').addEventListener('click', async () => {
+        const email = 'admin@gmail.com';
+        const password = 'admin';
+        out.textContent = 'Ensuring admin account...';
+        try {
+          // try to create the admin with role explicitly
+          const user = await LocalAuth.createUser(email, password, { fullname: 'Admin', number: null, role: 'admin' });
+          out.textContent = 'Created admin user: ' + user.email;
+          // sign in to confirm
+          const s = await LocalAuth.signIn(email, password);
+          out.textContent += '\nSigned in as: ' + s.email;
+        } catch (err) {
+          const msg = err && err.message ? err.message : String(err);
+          // If user exists, promote to admin in localStorage and sign in
+          if (msg.includes('email-already-in-use') || msg.includes('auth/email-already-in-use')) {
+            out.textContent = 'User already exists. Promoting to admin...';
+            try {
+              const raw = localStorage.getItem('local_users_v1');
+              const users = raw ? JSON.parse(raw) : {};
+              if (users[email]) {
+                users[email].profile = users[email].profile || {};
+                users[email].profile.role = 'admin';
+                users[email].profile.fullname = users[email].profile.fullname || 'Admin';
+                localStorage.setItem('local_users_v1', JSON.stringify(users));
+                // sign in
+                const s = await LocalAuth.signIn(email, password);
+                out.textContent = 'Promoted and signed in as admin: ' + s.email;
+              } else {
+                out.textContent = 'Unexpected: user not found in local storage.';
+              }
+            } catch (promErr) {
+              out.textContent = 'Promotion failed: ' + (promErr && promErr.message ? promErr.message : String(promErr));
+            }
+          } else {
+            out.textContent = 'Create failed: ' + msg;
+          }
+        }
+      });
+    </script>
+  </body>
+</html>

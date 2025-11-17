@@ -1,0 +1,1342 @@
+<!doctype html>
+<html>
+  <head>
+    <meta charset="utf-8" />
+    <meta http-equiv="X-UA-Compatible" content="IE=edge" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>Events — Joyful Desktop App</title>
+    <link rel="stylesheet" href="node_modules/bootstrap/dist/css/bootstrap.min.css">
+    <script src="node_modules/@iconify/iconify/dist/iconify.min.js"></script>
+    <style>
+      :root{--bg1:#f6f8fb;--card:#fff;--accent:#1e66d6}
+      html,body{height:100%;}
+      body{font-family: system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial; margin:0; background:var(--bg1);}
+      .app {display:flex; min-height:100vh}
+      .sidebar{width:260px; background:#fff; border-right:1px solid rgba(0,0,0,0.04); padding:28px 18px}
+      .logo{display:flex; align-items:center; gap:12px; margin-bottom:22px}
+      .logo .mark{width:56px;height:56px;border-radius:999px;background:linear-gradient(180deg,var(--accent),#2f8ff6);display:flex;align-items:center;justify-content:center;color:#fff;font-weight:700}
+      .nav-item{display:flex;align-items:center;gap:12px;padding:12px 14px;border-radius:8px;color:#222;margin-bottom:8px}
+      .nav-item.active{background:linear-gradient(90deg,#1e66d6 0%, #2f8ff6 100%);color:#fff}
+      .content{flex:1;padding:22px}
+      .header{display:flex;align-items:center;justify-content:space-between;margin-bottom:18px}
+      .searchbar{display:flex;gap:12px;align-items:center}
+      .table-wrap{background:#fff;padding:18px;border-radius:12px;box-shadow:0 6px 18px rgba(15,23,42,0.04)}
+  .details-panel{position:fixed;right:18px;top:90px;width:320px;background:#fff;border-radius:12px;padding:16px;box-shadow:0 12px 36px rgba(15,23,42,0.12);z-index:1500;display:none}
+  .details-panel h3{margin:0 0 8px 0;font-size:18px}
+  .details-row{margin-bottom:8px;color:#374151}
+  .details-row .label{font-weight:600;color:#6b7280;margin-right:6px}
+  .event-row{display:grid;grid-template-columns:48px 1fr 160px 160px 120px 120px 80px;gap:12px;align-items:center;padding:14px 12px;border-bottom:1px solid #f3f4f6}
+      .event-row:last-child{border-bottom:none}
+      .event-thumb{width:48px;height:48px;border-radius:50%;background:#ddd}
+      .event-name{font-weight:700}
+  .organizer{font-size:12px;color:#6b7280;margin-top:6px}
+      .status-open{border:1px solid #2563eb;color:#2563eb;padding:6px 10px;border-radius:8px}
+      .status-closed{border:1px solid #ef4444;color:#ef4444;padding:6px 10px;border-radius:8px}
+      .actions{display:flex;gap:10px;justify-content:flex-end}
+      .pagination-wrap{display:flex;justify-content:flex-end;margin-top:12px}
+      @media (max-width:900px){.sidebar{display:none}.event-row{grid-template-columns:40px 1fr 1fr 40px}}
+    </style>
+    <script>
+      // Request main process to hide the menu bar when this page loads.
+      (function(){
+        try{
+          if(window.electronAPI && typeof window.electronAPI.setMenuBarVisibility === 'function'){
+            window.electronAPI.setMenuBarVisibility(false);
+          } else if(window.require){
+            // legacy fallback for older Electron versions exposing `remote`
+            try{ const _r = window.require('electron').remote; _r && _r.getCurrentWindow && _r.getCurrentWindow().setMenuBarVisibility(false); }catch(e){}
+          } else if(window.remote && window.remote.getCurrentWindow){
+            try{ window.remote.getCurrentWindow().setMenuBarVisibility(false); }catch(e){}
+          }
+        }catch(e){ /* ignore */ }
+      })();
+    </script>
+  </head>
+  <body>
+    <div class="app">
+      <aside class="sidebar">
+        <div class="logo">
+          <div class="mark">J</div>
+          <div>
+            <div style="font-weight:700">Joyful Church</div>
+            <div style="font-size:12px;color:#6b7280">Admin panel</div>
+          </div>
+        </div>
+        <nav>
+          <a class="nav-item" href="dashboard.html"><span class="iconify" data-icon="mdi:view-dashboard" data-inline="false"></span><span>Dashboard</span></a>
+          <a class="nav-item active" href="events.html"><span class="iconify" data-icon="mdi:calendar" data-inline="false"></span><span>Event</span></a>
+          <a class="nav-item" href="members.html"><span class="iconify" data-icon="mdi:account-group" data-inline="false"></span><span>Member List</span></a>
+          <a class="nav-item" href="attendance-list.html"><span class="iconify" data-icon="mdi:clipboard-list" data-inline="false"></span><span>Attendance List</span></a>
+          <a class="nav-item" href="announcement.html"><span class="iconify" data-icon="mdi:bullhorn" data-inline="false"></span><span>Announcement</span></a>
+          <a class="nav-item" href="register-list.html"><span class="iconify" data-icon="mdi:account" data-inline="false"></span><span>Register List</span></a>
+          <a class="nav-item" href="PrayerRequest.html"><span class="iconify" data-icon="mdi:message-text" data-inline="false"></span><span>Prayer Requests</span></a>
+        </nav>
+      </aside>
+
+      <main class="content">
+  <!-- top navbar removed -->
+        <div class="header">
+          <h2 style="margin:0">Events</h2>
+          <div class="searchbar">
+            <input id="events-search" class="form-control" placeholder="Search events....." style="width:360px">
+              <select id="status-filter" class="form-select" style="width:130px">
+                <option value="all">All</option>
+                <option value="open">Open</option>
+                <option value="closed">Closed</option>
+              </select>
+            <button id="open-create-event" class="btn btn-primary">+ Create Event</button>
+            <button id="show-history-btn" class="btn btn-outline-secondary" title="Show accomplished (historical) events" style="margin-left:8px">Event History</button>
+          </div>
+        </div>
+
+        <div class="table-wrap">
+          <div style="display:flex;gap:12px;align-items:center;margin-bottom:12px">
+            <div style="flex:1;color:#6b7280">EVENT NAME</div>
+            <div style="width:160px;color:#6b7280">START DATE</div>
+            <div style="width:160px;color:#6b7280">END DATE</div>
+            <div style="width:120px;color:#6b7280;text-align:center">NUM OF REGISTERED</div>
+            <div style="width:120px;color:#6b7280">STATUS</div>
+            <div style="width:80px;color:#6b7280;text-align:center">ACTIONS</div>
+            
+          </div>
+
+          <!-- example rows -->
+          <div class="event-row">
+            <div class="event-thumb"></div>
+            <div class="event-name">Sunday Worship Celebration</div>
+            <div>Fri, Sep 29, 2025<br><small>( 5:50 PM )</small></div>
+            <div>Sat, Aug 30, 2025<br><small>( 5:50 PM )</small></div>
+            <div style="text-align:center">30</div>
+            <div><span class="status-closed">Closed</span></div>
+            <div class="actions">
+              <button class="btn btn-sm btn-outline-primary" aria-label="Edit"><svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:middle"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z"/></svg></button>
+              <button class="btn btn-sm btn-outline-danger" aria-label="Delete" style="margin-left:8px">🗑️</button>
+            </div>
+            
+          </div>
+
+          <div class="event-row">
+            <div class="event-thumb"></div>
+            <div class="event-name">Youth Fellowship Night</div>
+            <div>Sun, Aug 31, 2025<br><small>( 5:50 PM )</small></div>
+            <div>Sep, Sep 1, 2025<br><small>( 5:50 PM )</small></div>
+            <div style="text-align:center">30</div>
+            <div><span class="status-open">Open</span></div>
+            <div class="actions">
+              <button class="btn btn-sm btn-outline-primary" aria-label="Edit"><svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:middle"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z"/></svg></button>
+              <button class="btn btn-sm btn-outline-danger" aria-label="Delete" style="margin-left:8px">🗑️</button>
+            </div>
+            
+          </div>
+
+          <div class="event-row">
+            <div class="event-thumb"></div>
+            <div class="event-name">Community Prayer Gathering</div>
+            <div>Fri, Sep 12, 2025<br><small>( 5:50 PM )</small></div>
+            <div>Sat, Sep 13, 2025<br><small>( 5:50 PM )</small></div>
+            <div style="text-align:center">0</div>
+            <div><span class="status-closed">Closed</span></div>
+            <div class="actions">
+              <button class="btn btn-sm btn-outline-primary" aria-label="Edit"><svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:middle"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z"/></svg></button>
+              <button class="btn btn-sm btn-outline-danger" aria-label="Delete" style="margin-left:8px">🗑️</button>
+            </div>
+            
+          </div>
+
+          <div class="event-row">
+            <div class="event-thumb"></div>
+            <div class="event-name">Bible Study and Reflection</div>
+            <div>Sat, Sep 20, 2025<br><small>( 5:50 PM )</small></div>
+            <div>Sun, Sep 21, 2025<br><small>( 5:50 PM )</small></div>
+            <div style="text-align:center">0</div>
+            <div><span class="status-closed">Closed</span></div>
+            <div class="actions">
+              <button class="btn btn-sm btn-outline-primary" aria-label="Edit"><svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:middle"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z"/></svg></button>
+              <button class="btn btn-sm btn-outline-danger" aria-label="Delete" style="margin-left:8px">🗑️</button>
+            </div>
+            
+          </div>
+
+          <div class="event-row">
+            <div class="event-thumb"></div>
+            <div class="event-name">Praise and Worship Concert</div>
+            <div>Sat, Oct 12, 2025<br><small>( 5:50 PM )</small></div>
+            <div>Mon, Oct 13, 2025<br><small>( 5:50 PM )</small></div>
+            <div style="text-align:center">0</div>
+            <div><span class="status-closed">Closed</span></div>
+            <div class="actions">
+              <button class="btn btn-sm btn-outline-primary" aria-label="Edit"><svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:middle"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z"/></svg></button>
+              <button class="btn btn-sm btn-outline-danger" aria-label="Delete" style="margin-left:8px">🗑️</button>
+            </div>
+            
+          </div>
+
+          <div class="event-row">
+            <div class="event-thumb"></div>
+            <div class="event-name">Outreach and Service Day</div>
+            <div>Fri, Oct 31, 2025<br><small>( 5:50 PM )</small></div>
+            <div>Mon, Nov 1, 2025<br><small>( 5:50 PM )</small></div>
+            <div style="text-align:center">0</div>
+            <div><span class="status-closed">Closed</span></div>
+            <div class="actions">
+              <button class="btn btn-sm btn-outline-primary" aria-label="Edit"><span class="iconify" data-icon="mdi:pencil" data-inline="false" style="font-size:16px"></span></button>
+              <button class="btn btn-sm btn-outline-danger" aria-label="Delete" style="margin-left:8px">🗑️</button>
+            </div>
+            
+          </div>
+
+          <div class="pagination-wrap"><div>Displaying 1 Out of 1</div><div style="margin-left:12px"><button class="btn btn-sm">❮</button> <button class="btn btn-sm">❯</button></div></div>
+        </div>
+        </div>
+
+        <!-- Event details panel (shows when a user clicks an event row) -->
+        <div id="event-details-panel" class="details-panel" aria-hidden="true">
+          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px">
+            <h3 id="details-title">Event details</h3>
+            <button id="details-close" class="btn btn-sm btn-outline-secondary" aria-label="Close details">✖</button>
+          </div>
+          <div class="details-row"><span class="label">Name:</span> <span id="details-name"></span></div>
+          <div class="details-row"><span class="label">Start:</span> <span id="details-start"></span></div>
+          <div class="details-row"><span class="label">End:</span> <span id="details-end"></span></div>
+          <div class="details-row"><span class="label">Registered:</span> <span id="details-registered"></span></div>
+        </div>
+        </main>
+  </div>
+  <!-- global-navbar removed -->
+  
+  <!-- Create Event Modal -->
+  <div id="create-event-modal" style="display:none;position:fixed;inset:0;background:rgba(0,0,0,0.25);backdrop-filter:blur(2px);align-items:center;justify-content:center;padding:40px;z-index:1200">
+    <div style="width:680px;background:#fff;border-radius:16px;padding:26px;box-shadow:0 20px 60px rgba(15,23,42,0.2);position:relative;">
+      <h2 style="text-align:center;margin-top:0;font-size:32px">Create Event</h2>
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:16px;margin-top:12px">
+        <div style="grid-column:1 / -1">
+          <label style="font-weight:600">Title</label>
+          <input id="evt-title" class="form-control" value="Sunday Worship Celebration" />
+        </div>
+
+        <div>
+          <label style="font-weight:600">Start Date</label>
+          <input type="date" id="evt-start" class="form-control" value="2025-09-03" />
+        </div>
+        <div>
+          <label style="font-weight:600">Start Hour</label>
+          <input type="time" id="evt-start-time" class="form-control" value="17:50" />
+        </div>
+
+        <div>
+          <label style="font-weight:600">End Date</label>
+          <input type="date" id="evt-end" class="form-control" value="2025-09-03" />
+        </div>
+        <div>
+          <label style="font-weight:600">End Hour</label>
+          <input type="time" id="evt-end-time" class="form-control" value="17:50" />
+        </div>
+
+        <div style="grid-column:1 / -1">
+          <label style="font-weight:600">Upload Attachment</label>
+          <div id="attachment-area" style="margin-top:8px;display:flex;align-items:center;gap:12px">
+            <div style="display:flex;align-items:center;gap:8px;background:#f3f4f6;padding:10px;border-radius:8px">
+              <div style="width:36px;height:36px;background:#e6eefc;border-radius:6px;display:flex;align-items:center;justify-content:center">📄</div>
+              <div id="attachment-name">Event-1.png</div>
+              <button id="remove-attachment" class="btn btn-link" style="color:#6b7280">Remove</button>
+            </div>
+            <label class="btn btn-primary" style="margin-left:auto">+ Add files<input id="file-input" type="file" style="display:none" /></label>
+          </div>
+        </div>
+      </div>
+
+      <div style="display:flex;justify-content:flex-end;gap:12px;margin-top:18px">
+        <button id="cancel-event" class="btn btn-outline-secondary">Cancel</button>
+        <button id="create-event" class="btn btn-primary">Create</button>
+      </div>
+    </div>
+  </div>
+  
+  <!-- Delete Confirmation Modal -->
+  <div id="delete-confirm-modal" style="display:none;position:fixed;inset:0;background:rgba(0,0,0,0.25);backdrop-filter:blur(2px);align-items:center;justify-content:center;padding:40px;z-index:1250">
+    <div style="width:420px;background:#fff;border-radius:12px;padding:20px;box-shadow:0 20px 60px rgba(15,23,42,0.2);text-align:center;">
+      <h4 style="margin-top:0">Delete event</h4>
+      <p id="delete-confirm-message" style="color:#374151">Are you sure you want to delete this event? This action cannot be undone.</p>
+      <div style="display:flex;justify-content:center;gap:12px;margin-top:14px">
+        <button id="cancel-delete-btn" class="btn btn-outline-secondary">Cancel</button>
+        <button id="confirm-delete-btn" class="btn btn-danger">Delete</button>
+      </div>
+    </div>
+
+      <!-- Registrants Modal -->
+      <div id="registrants-modal" style="display:none;position:fixed;inset:0;background:rgba(0,0,0,0.25);backdrop-filter:blur(2px);align-items:center;justify-content:center;padding:40px;z-index:1300">
+        <div style="width:520px;background:#fff;border-radius:12px;padding:18px;box-shadow:0 20px 60px rgba(15,23,42,0.2);position:relative;">
+          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px">
+            <h4 style="margin:0">Registrants</h4>
+            <button id="registrants-close" class="btn btn-sm btn-outline-secondary" aria-label="Close">✖</button>
+          </div>
+          <div id="registrants-list" style="max-height:320px;overflow:auto;padding:6px 2px;color:#374151"></div>
+          <div style="text-align:right;margin-top:12px"><button id="registrants-ok" class="btn btn-primary">OK</button></div>
+        </div>
+      </div>
+  </div>
+  </body>
+</html>
+
+<script>
+  document.addEventListener('DOMContentLoaded', function(){
+  const openBtn = document.getElementById('open-create-event');
+  const modal = document.getElementById('create-event-modal');
+  const cancelBtn = document.getElementById('cancel-event');
+  const fileInput = document.getElementById('file-input');
+  const attachName = document.getElementById('attachment-name');
+  const removeAttach = document.getElementById('remove-attachment');
+  // currently selected attachment data URL (base64) for the create modal
+  let currentAttachmentData = null;
+
+    if(!openBtn || !modal) return;
+
+    function showModal(){
+      // reset create modal inputs to sensible defaults for a new event
+      try{
+        const titleEl = document.getElementById('evt-title');
+        const startEl = document.getElementById('evt-start');
+        const startTimeEl = document.getElementById('evt-start-time');
+        const endEl = document.getElementById('evt-end');
+        const endTimeEl = document.getElementById('evt-end-time');
+        const attachName = document.getElementById('attachment-name');
+        const fileInput = document.getElementById('file-input');
+
+  // clear fields so the modal starts blank for a new event
+  if(titleEl) titleEl.value = '';
+  if(startEl) startEl.value = '';
+  if(endEl) endEl.value = '';
+  if(startTimeEl) startTimeEl.value = '';
+  if(endTimeEl) endTimeEl.value = '';
+  if(attachName) attachName.textContent = '';
+  if(fileInput) fileInput.value = '';
+  // remove preview if present
+  const prev = document.getElementById('attachment-preview'); if(prev) prev.remove();
+  currentAttachmentData = null;
+      }catch(e){ /* ignore reset errors */ }
+      modal.style.display='flex'; document.body.style.overflow='hidden';
+    }
+    function hideModal(){ modal.style.display='none'; document.body.style.overflow=''; }
+
+    openBtn.addEventListener('click', showModal);
+    cancelBtn && cancelBtn.addEventListener('click', hideModal);
+    modal.addEventListener('click', (e)=>{ if(e.target === modal) hideModal(); });
+
+    fileInput && fileInput.addEventListener('change', (e)=>{
+      const f = e.target.files && e.target.files[0];
+      if(!f){ return; }
+      // show filename
+      attachName && (attachName.textContent = f.name);
+      // remove any existing preview
+      const existing = document.getElementById('attachment-preview'); if(existing) existing.remove();
+      // if image, create preview and read as data URL
+      if(f.type && f.type.startsWith('image/')){
+        const img = document.createElement('img'); img.id = 'attachment-preview'; img.style.maxWidth = '120px'; img.style.maxHeight = '80px'; img.style.borderRadius = '6px'; img.style.objectFit = 'cover'; img.style.marginRight = '8px';
+        // insert preview before the info block (if present)
+        const area = document.getElementById('attachment-area');
+        if(area){ area.insertBefore(img, area.firstChild); }
+        const reader = new FileReader();
+        reader.onload = function(ev){ try{ img.src = ev.target.result; currentAttachmentData = ev.target.result; }catch(err){ currentAttachmentData = null; } };
+        reader.readAsDataURL(f);
+      }else{
+        // not image: clear preview and store null
+        currentAttachmentData = null;
+      }
+    });
+
+    removeAttach && removeAttach.addEventListener('click', ()=>{ if(attachName) attachName.textContent = ''; if(fileInput) fileInput.value = ''; const prev = document.getElementById('attachment-preview'); if(prev) prev.remove(); currentAttachmentData = null; });
+  });
+</script>
+
+<script>
+  // Inline edit for event rows: allows editing name, start/end date & time, number registered, and status
+  document.addEventListener('DOMContentLoaded', function(){
+    function escapeHtml(s){ return (s||'').replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;'); }
+
+    // Normalize number-of-registered from various possible event shapes.
+    function getNumRegistered(e){
+      if(!e) return 0;
+      const candidates = ['numRegistered','num_registered','registered','registeredCount','registerCount','count','attendees','attendeeCount'];
+      for(const k of candidates){ if(typeof e[k] !== 'undefined' && e[k] !== null) return Number(e[k]) || 0; }
+      if(typeof e.num === 'number') return e.num;
+      return 0;
+    }
+
+  // Map of active realtime listeners for registration counts (keyed by event id)
+  const _regListeners = {};
+  // pending event ids to attach listeners for when fbRef becomes available
+  const _pendingRegAttach = new Set();
+
+    // Update the DOM cell for a row's registration count and optionally persist to events[]
+    function updateRowRegistrationCount(row, eventId, count){
+      try{
+        if(!row) return;
+        const cell = row.children[4];
+        // Always show numeric counts (including 0). Use a data attribute to
+        // indicate whether the cell is actionable (has registrants).
+        if(cell){
+          const n = Number(count) || 0;
+          cell.textContent = String(n);
+          if(n > 0){
+            cell.style.cursor = 'pointer';
+            cell.title = 'View registrants';
+            cell.setAttribute('data-has-registrants','1');
+          }else{
+            cell.style.cursor = '';
+            cell.title = '';
+            cell.setAttribute('data-has-registrants','0');
+          }
+        }
+        // also update local events[] entry if present
+        try{
+          if(eventId && Array.isArray(events)){
+            const idx = events.findIndex(x => x.id === eventId);
+            if(idx !== -1){ events[idx].numRegistered = Number(count) || 0; saveEvents(events); }
+          }
+        }catch(_e){}
+      }catch(e){/* ignore */}
+    }
+
+    // Attach a one-time read and (if available) realtime listener for registrations for the given event
+    async function attachRegistrationListener(row, evt){
+      try{
+        const eventId = (evt && evt.id) ? evt.id : (row && row.dataset ? row.dataset.id : null);
+        if(!eventId) return;
+        // If Firebase RTDB isn't ready yet, queue the event id so we attach later
+        if(!fbRef || !fbRef.get || !fbRef.ref){
+          _pendingRegAttach.add(eventId);
+          return;
+        }
+        // If fbRef is present, proceed
+        if(fbRef && fbRef.get && fbRef.ref){
+          try{
+            const regRef = fbRef.ref(fbRef.rtdb, 'event_registrations/' + eventId);
+            // one-time read
+            try{
+              const snap = await fbRef.get(regRef);
+              let cnt = 0;
+              if(snap && typeof snap.exists === 'function' ? snap.exists() : (!!snap && snap.val)){
+                const val = snap.val ? snap.val() : (snap || {});
+                if(val && typeof val === 'object') cnt = Object.keys(val).length;
+              }
+              updateRowRegistrationCount(row, eventId, cnt);
+            }catch(_){ /* ignore one-time read errors */ }
+
+            // attach realtime listener if available (onValue)
+            if(fbRef.onValue){
+              const listener = (s)=>{
+                try{
+                  let c = 0;
+                  if(s && typeof s.exists === 'function' ? s.exists() : (!!s && s.val)){
+                    const v = s.val ? s.val() : (s || {});
+                    if(v && typeof v === 'object') c = Object.keys(v).length;
+                  }
+                  updateRowRegistrationCount(row, eventId, c);
+                }catch(e){ console.warn('registration onValue handler failed', e); }
+              };
+              try{
+                // register listener and keep reference so we don't double-listen
+                if(!_regListeners[eventId]){
+                  _regListeners[eventId] = fbRef.onValue(regRef, listener);
+                }
+                // clear pending if present
+                if(_pendingRegAttach.has(eventId)) _pendingRegAttach.delete(eventId);
+              }catch(err){ /* ignore attach errors */ }
+            }
+          }catch(e){ /* ignore firebase ops errors */ }
+        }
+      }catch(e){ /* ignore */ }
+    }
+
+    // When fbRef is ready, attach registration listeners for any pending event ids
+    function flushPendingRegistrationListeners(){
+      try{
+        if(!_pendingRegAttach || !_pendingRegAttach.size) return;
+        const ids = Array.from(_pendingRegAttach);
+        ids.forEach(id => {
+          try{
+            const row = document.querySelector('.event-row[data-id="' + id + '"]');
+            if(row){ attachRegistrationListener(row, {id}).catch(()=>{}); }
+            _pendingRegAttach.delete(id);
+          }catch(e){ /* ignore individual failures */ }
+        });
+      }catch(e){ /* ignore */ }
+    }
+
+    function attachEventEdit(row){
+      const editBtn = row.querySelector('.btn.btn-sm.btn-outline-primary');
+      if(!editBtn) return;
+      editBtn.onclick = function(){ startEventEdit(row); };
+      attachDeleteHandler(row);
+    }
+
+      function attachDeleteHandler(row){
+        const delBtn = row.querySelector('.btn.btn-sm.btn-outline-danger');
+        if(!delBtn) return;
+        delBtn.onclick = function(){
+          // open modal and store pending row to delete
+          const modal = document.getElementById('delete-confirm-modal');
+          if(!modal) { if(confirm('Delete this event? This cannot be undone.')) row.remove(); return; }
+          modal.style.display = 'flex';
+          document.body.style.overflow = 'hidden';
+          modal.pendingRow = row;
+        };
+      }
+
+    function parseDateTimeCell(cell){
+      // cell contains HTML like: "Fri, Sep 29, 2025<br><small>( 5:50 PM )</small>"
+      if(!cell) return {date:'', time:''};
+      // get the date text (first text node) and the small tag time
+      let dateText = '';
+      if(cell.childNodes && cell.childNodes.length){
+        // find first non-empty text node
+        for(let n of cell.childNodes){
+          if(n.nodeType === Node.TEXT_NODE && n.textContent.trim()) { dateText = n.textContent.trim(); break; }
+        }
+      }
+      if(!dateText) dateText = cell.textContent.split('\n')[0].trim();
+      const small = cell.querySelector('small');
+      let timeText = small ? small.textContent.replace(/[()]/g,'').trim() : '';
+
+      // Try to construct a Date from the human-readable pieces
+      let dt = null;
+      if(dateText){
+        try{
+          if(timeText) dt = new Date(dateText + ' ' + timeText);
+          else dt = new Date(dateText);
+        }catch(e){ dt = null; }
+      }
+
+      if(dt && !isNaN(dt.getTime())){
+        const iso = dt.toISOString().slice(0,10);
+        const hh = String(dt.getHours()).padStart(2,'0');
+        const mm = String(dt.getMinutes()).padStart(2,'0');
+        return {date: iso, time: hh+':'+mm};
+      }
+      return {date:'', time:''};
+    }
+
+    function startEventEdit(row){
+      if(row.dataset.editing === '1') return;
+      row.dataset.editing = '1';
+      row.dataset.orig = row.innerHTML;
+
+      const name = row.querySelector('.event-name') ? row.querySelector('.event-name').textContent.trim() : '';
+      // For start/end we will extract rough values if possible, but default to empty
+      const startCell = row.children[2];
+      const endCell = row.children[3];
+  // parse existing displayed date/time and prefill inputs
+  const startVals = parseDateTimeCell(startCell);
+  const endVals = parseDateTimeCell(endCell);
+  const startDateVal = startVals.date || '';
+  const startTimeVal = startVals.time || '';
+  const endDateVal = endVals.date || '';
+  const endTimeVal = endVals.time || '';
+
+      const numRegistered = row.children[4] ? row.children[4].textContent.trim() : '0';
+      const statusEl = row.children[5] ? row.children[5].querySelector('span') : null;
+      const status = statusEl ? statusEl.textContent.trim() : '';
+
+      row.innerHTML = `
+        <div class="event-thumb"></div>
+        <div><input class="form-control edit-event-name" value="${escapeHtml(name)}" /></div>
+        <div>
+          <input type="date" class="form-control edit-start-date" value="${escapeHtml(startDateVal)}" />
+          <input type="time" class="form-control edit-start-time" style="margin-top:6px" value="${escapeHtml(startTimeVal)}" />
+        </div>
+        <div>
+          <input type="date" class="form-control edit-end-date" value="${escapeHtml(endDateVal)}" />
+          <input type="time" class="form-control edit-end-time" style="margin-top:6px" value="${escapeHtml(endTimeVal)}" />
+        </div>
+  <!-- numRegistered is read-only during inline edit -->
+  <div style="text-align:center">${escapeHtml(numRegistered)}</div>
+        <div>
+          <select class="form-select edit-status"><option>${escapeHtml(status)}</option><option>Open</option><option>Closed</option></select>
+        </div>
+        <div class="actions">
+          <button class="btn btn-sm btn-primary save-event">✔️</button>
+          <button class="btn btn-sm btn-secondary cancel-event">✖️</button>
+        </div>
+      `;
+
+      const saveBtn = row.querySelector('.save-event');
+      const cancelBtn = row.querySelector('.cancel-event');
+
+      saveBtn.onclick = function(){
+        const newName = row.querySelector('.edit-event-name').value.trim() || name;
+        const newStartDate = row.querySelector('.edit-start-date').value;
+        const newStartTime = row.querySelector('.edit-start-time').value;
+        const newEndDate = row.querySelector('.edit-end-date').value;
+        const newEndTime = row.querySelector('.edit-end-time').value;
+  // numRegistered is not editable in this inline edit UI
+  const newStatus = row.querySelector('.edit-status').value || status || 'Closed';
+
+        // Preserve the displayed number-of-registered value (it's read-only here).
+        // Use the original captured numRegistered so we don't reference
+        // an undefined variable later when rendering the row.
+        const newNum = numRegistered;
+
+        // format start/end display: convert ISO date + 24h time into readable form
+        function formatDateTime(d,t){
+          if(d && t){
+            try{
+              const dt = new Date(d + 'T' + t);
+              const dateStr = dt.toLocaleDateString(undefined, { weekday: 'short', month: 'short', day: 'numeric', year: 'numeric' });
+              const timeStr = dt.toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' });
+              return `${dateStr} <br><small>( ${timeStr} )</small>`;
+            }catch(e){ return `${d} <br><small>( ${t} )</small>`; }
+          }
+          if(d){
+            try{ const dt = new Date(d); const dateStr = dt.toLocaleDateString(undefined, { weekday: 'short', month: 'short', day: 'numeric', year: 'numeric' }); return dateStr; }catch(e){ return d; }
+          }
+          return '';
+        }
+
+        row.innerHTML = `
+          <div class="event-thumb"></div>
+          <div class="event-name">${escapeHtml(newName)}</div>
+          <div>${formatDateTime(newStartDate,newStartTime)}</div>
+          <div>${formatDateTime(newEndDate,newEndTime)}</div>
+          <div style="text-align:center">${escapeHtml(newNum)}</div>
+          <div><span class="${newStatus.toLowerCase()==='open' ? 'status-open' : 'status-closed'}">${escapeHtml(newStatus)}</span></div>
+          <div class="actions">
+            <button class="btn btn-sm btn-outline-primary" aria-label="Edit"><svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:middle"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z"/></svg></button>
+            <button class="btn btn-sm btn-outline-danger" aria-label="Delete">🗑️</button>
+          </div>
+        `;
+
+        // persist to storage if this row corresponds to a saved event
+        try{
+          const id = row.dataset.id;
+          if(id && typeof events !== 'undefined' && Array.isArray(events)){
+            const idx = events.findIndex(x => x.id === id);
+            if(idx !== -1){
+              const updated = Object.assign({}, events[idx], {
+                title: newName,
+                startDate: newStartDate,
+                startTime: newStartTime,
+                endDate: newEndDate,
+                endTime: newEndTime,
+                // keep numRegistered unchanged when editing the row inline
+                numRegistered: (events[idx] && typeof events[idx].numRegistered !== 'undefined') ? events[idx].numRegistered : Number(numRegistered) || 0
+              });
+              // If the user explicitly selected a status in the editor, persist that; otherwise fall back to computed status
+              try{
+                const sel = (newStatus || '').toString().trim().toLowerCase();
+                if(sel === 'open') updated.status = 'Open';
+                else if(sel === 'closed') updated.status = 'Closed';
+                else updated.status = computeStatus(updated);
+              }catch(e){ updated.status = computeStatus(updated); }
+              events[idx] = updated;
+              saveEvents(events);
+              // update in Firebase (queued if not ready) — use set so the node is written with the full object including status
+              // If the event is now accomplished, move it to EventHistory;
+              // otherwise update the live Events node.
+              (async function(){
+                try{
+                  if(isEventAccomplished(updated)){
+                    await moveEventToAccomplished(updated);
+                  }else{
+                    await sendToFirebase('set', 'Events/' + events[idx].id, events[idx]);
+                  }
+                }catch(err){ console.error('Firebase update error:', err); }
+              })();
+            }
+          }
+        }catch(e){ /* ignore persistence errors */ }
+
+        // Ensure a delete button exists after saving the inline edit so
+        // attachDeleteHandler can find and wire it (some saved-row
+        // renderings only included the Edit button). This guards the
+        // inline-save flow without modifying the large template string.
+        try{
+          if(!row.querySelector('.btn.btn-sm.btn-outline-danger')){
+            const editBtn = row.querySelector('.btn.btn-sm.btn-outline-primary');
+            const delBtn = document.createElement('button');
+            delBtn.className = 'btn btn-sm btn-outline-danger';
+            delBtn.setAttribute('aria-label','Delete');
+            delBtn.style.marginLeft = '8px';
+            delBtn.textContent = '🗑️';
+            if(editBtn && editBtn.parentNode){ editBtn.parentNode.appendChild(delBtn); }
+            else { const wrapper = document.createElement('div'); wrapper.style.textAlign = 'center'; wrapper.appendChild(delBtn); row.appendChild(wrapper); }
+          }
+        }catch(_e){ /* ignore DOM insertion errors */ }
+
+        delete row.dataset.orig; delete row.dataset.editing;
+        attachEventEdit(row);
+        // Re-apply filters after an inline save so events that are now
+        // accomplished (end datetime < now) are removed from the main list
+        // and will appear only in the history page.
+        try{ applyFiltersAndRender(); }catch(_e){}
+      };
+
+      cancelBtn.onclick = function(){
+  if(row.dataset.orig) row.innerHTML = row.dataset.orig; 
+    delete row.dataset.orig; delete row.dataset.editing;
+    attachEventEdit(row);
+      };
+    }
+
+    // EVENTS STORAGE + RENDERING
+    const EVENTS_KEY = 'joyful_events_v1';
+
+  function loadEvents(){ try { return JSON.parse(localStorage.getItem(EVENTS_KEY) || '[]'); } catch(e){ return []; } }
+  // save locally and schedule an automatic sync to Firebase (debounced)
+  const AUTO_SYNC_DEBOUNCE_MS = 800;
+  let _autoSyncTimer = null;
+  function scheduleAutoSync(){ try{ if(_autoSyncTimer) clearTimeout(_autoSyncTimer); _autoSyncTimer = setTimeout(() => { try{ if(typeof syncEventsToFirebase === 'function') syncEventsToFirebase().catch(()=>{}); }catch(e){} }, AUTO_SYNC_DEBOUNCE_MS); }catch(e){} }
+  function saveEvents(list){ try { localStorage.setItem(EVENTS_KEY, JSON.stringify(list)); } catch(e){} try{ scheduleAutoSync(); }catch(_e){} }
+
+    // track whether we're showing history (accomplished) events
+    let historyMode = false;
+
+    // makeRowHtml now accepts flags to hide actions/status when rendering history
+    function makeRowHtml(evt, showActions = true, showStatus = true){
+      // prefer an explicit status stored on the event (from DB or user selection),
+      // otherwise compute it from dates
+      const statusVal = (evt && evt.status) ? evt.status : computeStatus(evt);
+      const statusHtml = showStatus ? `<div><span class="${statusVal.toLowerCase()==='open' ? 'status-open' : 'status-closed'}">${escapeHtml(statusVal)}</span></div>` : `<div></div>`;
+      const actionsHtml = showActions ? `<div class="actions">
+          <button class="btn btn-sm btn-outline-primary" aria-label="Edit"><svg xmlns=\"http://www.w3.org/2000/svg\" width=\"16\" height=\"16\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.5\" stroke-linecap=\"round\" stroke-linejoin=\"round\" style=\"vertical-align:middle\"><path d=\"M12 20h9\"/><path d=\"M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z\"/></svg></button>
+          <button class="btn btn-sm btn-outline-danger" aria-label="Delete">🗑️</button>
+        </div>` : `<div></div>`;
+
+      const regCount = Number(getNumRegistered(evt) || 0);
+      const regHtml = escapeHtml(String(regCount));
+      const regAttr = regCount > 0 ? 'data-has-registrants="1"' : 'data-has-registrants="0"';
+      return `
+        <div class="event-thumb">${evt.attachment ? `<img src="${evt.attachment}" style="width:48px;height:48px;border-radius:50%;object-fit:cover">` : ''}</div>
+        <div class="event-name">${escapeHtml(evt.title)}</div>
+        <div>${formatDateForRow(evt.startDate, evt.startTime)}</div>
+        <div>${formatDateForRow(evt.endDate, evt.endTime)}</div>
+        <div style="text-align:center" ${regAttr}>${regHtml}</div>
+        ${statusHtml}
+        ${actionsHtml}
+      `;
+    }
+
+    function formatDateForRow(d,t){
+      if(!d && !t) return '';
+      if(d && t){ try{ const dt = new Date(d + 'T' + t); const dateStr = dt.toLocaleDateString(undefined, { weekday: 'short', month: 'short', day: 'numeric', year: 'numeric' }); const timeStr = dt.toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' }); return `${dateStr} <br><small>( ${timeStr} )</small>`; }catch(e){} }
+      if(d){ try{ const dt = new Date(d); const dateStr = dt.toLocaleDateString(undefined, { weekday: 'short', month: 'short', day: 'numeric', year: 'numeric' }); return dateStr; }catch(e){} }
+      return d || '';
+    }
+
+    function computeStatus(evt){
+      // If endDate exists and is today or later => Open. Otherwise if startDate exists and is today or later => Open. Else Closed.
+      try{
+        const today = new Date();
+        today.setHours(0,0,0,0);
+        if(evt && evt.endDate){
+          const ed = new Date(evt.endDate + 'T00:00:00'); ed.setHours(0,0,0,0);
+          if(ed.getTime() >= today.getTime()) return 'Open';
+          return 'Closed';
+        }
+        if(evt && evt.startDate){
+          const sd = new Date(evt.startDate + 'T00:00:00'); sd.setHours(0,0,0,0);
+          if(sd.getTime() >= today.getTime()) return 'Open';
+        }
+      }catch(e){}
+      return 'Closed';
+    }
+
+    function renderEventsList(events){
+      const table = document.querySelector('.table-wrap');
+      const pagination = table.querySelector('.pagination-wrap');
+      // remove existing event rows
+      table.querySelectorAll('.event-row').forEach(n => n.remove());
+      // insert rows
+      events.forEach(evt => {
+        const row = document.createElement('div');
+        row.className = 'event-row';
+        row.dataset.id = evt.id;
+  const showActions = !historyMode;
+  const showStatus = !historyMode;
+  row.innerHTML = makeRowHtml(evt, showActions, showStatus);
+  pagination.before(row);
+  if(showActions) attachEventEdit(row);
+        // clicking a row on the main Events page intentionally does nothing.
+        // Details are shown only from the dedicated Event History page.
+        // This preserves action buttons (edit/delete) behaviour while
+        // avoiding the details panel on the main list.
+        // update registration count cell from Firebase (if available) and attach realtime listener
+        try{ attachRegistrationListener(row, evt).catch(()=>{}); }catch(_e){}
+
+        // make the registration count cell clickable to show registrant names
+        try{
+          const regCell = row.children[4];
+          if(regCell){
+            // Initial visual state: clickable only if the data attribute explicitly marks it as having registrants
+            const hasNowAttr = regCell.getAttribute('data-has-registrants');
+            const hasNow = hasNowAttr === '1';
+            if(hasNow){ regCell.style.cursor = 'pointer'; regCell.title = 'View registrants'; }
+            else { regCell.style.cursor = ''; regCell.title = ''; }
+
+            // Always attach a click handler, but guard so clicks on empty cells do nothing.
+            regCell.addEventListener('click', function(e){
+              // avoid bubbling to any parent handlers
+              e.stopPropagation();
+              try{
+                const hasAttr = regCell.getAttribute('data-has-registrants');
+                const has = (hasAttr === '1') || (hasAttr === null && regCell.textContent && regCell.textContent.trim() !== '' && regCell.textContent.trim() !== '0');
+                if(!has) return; // nothing to show
+                showRegistrants(evt.id);
+              }catch(err){ console.warn('showRegistrants failed', err); }
+            });
+          }
+        }catch(_e){}
+      });
+    }
+
+    // Helper: determine if an event is accomplished (end datetime before now)
+    function isEventAccomplished(evt){
+      try{
+        if(!evt || !evt.endDate) return false;
+        const endTime = evt.endTime || '23:59';
+        const endIso = evt.endDate + 'T' + (endTime.length === 5 ? endTime : '23:59');
+        const ed = new Date(endIso);
+        if(isNaN(ed.getTime())) return false;
+        return ed.getTime() < Date.now();
+      }catch(e){ return false; }
+    }
+
+    // Move an event in Firebase from `Events/<id>` to `EventHistory/<id>`.
+    // This creates the folder/node implicitly when writing. We attempt to set
+    // the history node and then remove the original Events node.
+    async function moveEventToAccomplished(ev){
+      try{
+        if(!ev || !ev.id) return;
+        const id = ev.id;
+        // write to EventHistory/<id>
+        try{
+          await sendToFirebase('set', 'EventHistory/' + id, ev);
+          console.log('Moved event to EventHistory/', id);
+        }catch(e){ console.warn('Failed to write EventHistory/' + id, e); }
+        // remove from Events/<id> if present
+        try{ await sendToFirebase('remove', 'Events/' + id); }catch(e){ /* ignore remove errors */ }
+      }catch(e){ console.warn('moveEventToAccomplished error', e); }
+    }
+
+    // Try to connect to Firebase RTDB (non-blocking). If available, we'll mirror creates/updates/deletes.
+    let fbRef = null;
+    // pendingWrites holds operations queued before fbRef is ready
+    const pendingWrites = [];
+
+    function flushPendingWrites(){
+      if(!fbRef || !pendingWrites.length) return;
+      // process sequentially to avoid overwhelming errors
+      const items = pendingWrites.splice(0);
+      items.reduce((p, it) => p.then(() => sendToFirebase(it.op, it.path, it.data).catch(err => { console.error('Flushed write failed:', err); })), Promise.resolve()).then(()=>{
+        console.log('Pending Firebase writes flushed:', items.length);
+      });
+    }
+
+    async function sendToFirebase(op, path, data){
+      // op: 'set' | 'update' | 'remove'
+      if(!fbRef){
+        // queue and return a resolved promise (we don't want to throw for offline first UX)
+        pendingWrites.push({op, path, data});
+        console.log('Firebase not ready — queued', op, path);
+        return Promise.resolve({ queued: true });
+      }
+      try{
+        const r = fbRef.ref(fbRef.rtdb, path);
+        if(op === 'set') return await fbRef.set(r, data);
+        if(op === 'update') return await fbRef.update(r, data);
+        if(op === 'remove') return await fbRef.remove(r);
+        return Promise.reject(new Error('unknown-firebase-op'));
+      }catch(err){
+        // bubble up the error so callers can notify the user
+        throw err;
+      }
+    }
+
+    (async function tryInitFirebase(){
+      try{
+        const mod = await import('./firebase-init.js');
+        // load database and auth helpers from CDN
+  const dbmod = await import('https://www.gstatic.com/firebasejs/9.22.2/firebase-database.js');
+  const authmod = await import('https://www.gstatic.com/firebasejs/9.22.2/firebase-auth.js');
+  // Storage for attachments
+  const stmod = await import('https://www.gstatic.com/firebasejs/9.22.2/firebase-storage.js');
+        fbRef = {
+          rtdb: mod.rtdb,
+          ref: dbmod.ref,
+          set: dbmod.set,
+          update: dbmod.update,
+          remove: dbmod.remove,
+          // useful read/query helpers
+          get: dbmod.get,
+          onValue: dbmod.onValue,
+          query: dbmod.query,
+          orderByChild: dbmod.orderByChild,
+          equalTo: dbmod.equalTo,
+          // attach auth instance for creator detection
+          auth: mod.auth,
+          // storage helpers
+          storageModule: stmod,
+          storageInst: stmod && mod && stmod.getStorage ? stmod.getStorage(mod.app) : null,
+          storageRef: stmod.ref,
+          uploadBytes: stmod.uploadBytes,
+          uploadBytesResumable: stmod.uploadBytesResumable,
+          getDownloadURL: stmod.getDownloadURL
+        };
+        console.log('Firebase RTDB available for events sync');
+
+        // Attempt anonymous sign-in if auth is exported (helps when DB rules require auth)
+        try{
+          if(mod.auth && authmod && authmod.signInAnonymously){
+            const res = await authmod.signInAnonymously(mod.auth);
+            console.log('Signed in anonymously for RTDB access', res && res.user && res.user.uid);
+          }
+        }catch(authErr){
+          console.warn('Anonymous sign-in failed (may not be required):', authErr && authErr.message ? authErr.message : authErr);
+        }
+
+        // flush any queued writes now that fbRef is ready
+  flushPendingWrites();
+  // attach any pending registration listeners that were queued while fbRef was not ready
+  try{ flushPendingRegistrationListeners(); }catch(e){/* ignore */}
+
+        // after init, try to load events created by this user from Firebase and render them
+        try{
+          const uid = fbRef.auth && fbRef.auth.currentUser ? fbRef.auth.currentUser.uid : null;
+          if(uid){
+            loadEventsFromFirebaseForCurrentUser(uid).catch(err=>{ console.warn('Could not load user events from Firebase:', err); });
+          }else{
+            console.log('No signed-in user detected; skipping user-specific Firebase load');
+          }
+        }catch(e){ console.warn('Error while loading user events:', e); }
+      }catch(e){ console.log('Firebase RTDB not available:', e); }
+    })();
+
+    // Load events from Firebase for the given user uid and render them (replaces local list)
+    async function loadEventsFromFirebaseForCurrentUser(uid){
+      if(!fbRef || !fbRef.get || !fbRef.query || !uid) return Promise.reject(new Error('firebase-not-ready-or-no-uid'));
+      try{
+        const eventsRef = fbRef.ref(fbRef.rtdb, 'Events');
+        const q = fbRef.query(eventsRef, fbRef.orderByChild('creator'), fbRef.equalTo(uid));
+        const snap = await fbRef.get(q);
+        const list = [];
+        if(snap && snap.exists && snap.exists()){
+          const data = snap.val();
+          Object.keys(data).forEach(k => {
+            const v = data[k];
+            v.id = k;
+            // ensure status is computed (in case DB didn't store it)
+            v.status = computeStatus(v);
+            list.push(v);
+          });
+        }
+    // replace local events with fetched ones and render (filtered)
+    // preserve any explicit status stored in Firebase; otherwise compute
+    events = list.map(v => { v.status = v.status || computeStatus(v); return v; });
+    saveEvents(events);
+    // use filtered render so accomplished events don't appear in the main list
+    applyFiltersAndRender();
+    console.log('Rendered', events.length, 'events from Firebase for user', uid);
+        return list;
+      }catch(err){ throw err; }
+    }
+
+    // Diagnostic helper: call checkFirebaseConnection() from DevTools to test RTDB writes
+    window.checkFirebaseConnection = async function(){
+      if(!fbRef) return console.warn('fbRef not initialized (not loaded yet or failed).');
+      try{
+        const testId = 'conn-test-'+Date.now();
+        const r = fbRef.ref(fbRef.rtdb, 'Events/' + testId);
+        await fbRef.set(r, { test: true, ts: Date.now() });
+        console.log('RTDB test write succeeded to Events/' + testId);
+        await fbRef.remove(r);
+        console.log('RTDB test remove succeeded for Events/' + testId);
+        return true;
+      }catch(err){
+        console.error('RTDB connectivity test failed:', err);
+        return false;
+      }
+    };
+
+    // Load events from storage; do NOT auto-seed from the static DOM rows
+    // (the page previously seeded example rows into localStorage which made
+    // static placeholder events persist — we avoid that so admins start with
+    // an empty list unless they create or sync events).
+    let events = loadEvents();
+    if(!events || !events.length){
+      events = [];
+      // don't seed from DOM example rows; render an empty list and let the
+      // admin create events or sync from Firebase instead.
+    }
+
+    // render managed events (this removes the original static DOM rows)
+  // Use filtered render so accomplished events are excluded from the main view
+  applyFiltersAndRender();
+
+    // --- Search + status filter wiring ---
+    function getFilteredEvents(){
+      try{
+        const qEl = document.getElementById('events-search');
+        const statusEl = document.getElementById('status-filter');
+        const q = qEl && qEl.value ? qEl.value.trim().toLowerCase() : '';
+        const status = statusEl && statusEl.value ? statusEl.value : 'all';
+        const now = new Date();
+        return events.filter(evt => {
+          if(q){ const title = (evt.title||'').toString().toLowerCase(); if(title.indexOf(q) === -1) return false; }
+          // If historyMode is enabled, show events whose end datetime is strictly before now
+          if(historyMode){
+            try{
+              if(!evt || !evt.endDate) return false;
+              // build end datetime
+              const endTime = evt.endTime || '23:59';
+              const endIso = evt.endDate + 'T' + (endTime.length === 5 ? endTime : '23:59');
+              const ed = new Date(endIso);
+              if(isNaN(ed.getTime())) return false;
+              if(ed.getTime() >= now.getTime()) return false; // not yet accomplished
+            }catch(e){ return false; }
+          } else {
+            // Exclude already-accomplished events from the main Events view.
+            try{
+              if(evt && evt.endDate){
+                const endTime = evt.endTime || '23:59';
+                const endIso = evt.endDate + 'T' + (endTime.length === 5 ? endTime : '23:59');
+                const ed = new Date(endIso);
+                if(!isNaN(ed.getTime()) && ed.getTime() < now.getTime()) return false;
+              }
+            }catch(e){ /* ignore parse errors and keep event visible */ }
+
+            if(status && status !== 'all'){
+              const s = (evt.status || computeStatus(evt)).toString().toLowerCase();
+              if(status === 'open' && s !== 'open') return false;
+              if(status === 'closed' && s !== 'closed') return false;
+            }
+          }
+          return true;
+        });
+      }catch(e){ return events.slice(); }
+    }
+
+    function applyFiltersAndRender(){ const list = getFilteredEvents(); renderEventsList(list); }
+
+    const searchEl = document.getElementById('events-search');
+    const statusEl = document.getElementById('status-filter');
+    if(searchEl) searchEl.addEventListener('input', () => applyFiltersAndRender());
+    if(statusEl) statusEl.addEventListener('change', () => applyFiltersAndRender());
+
+  // Event History / details panel wiring
+    const historyBtn = document.getElementById('show-history-btn');
+    const pageTitle = document.querySelector('.header h2');
+    const detailsPanel = document.getElementById('event-details-panel');
+    const detailsClose = document.getElementById('details-close');
+    async function showEventDetails(evt){
+      // Show registrant names in the details panel when available.
+      try{
+        if(!evt) return;
+        const titleEl = document.getElementById('details-title');
+        const nameRow = document.getElementById('details-name') ? document.getElementById('details-name').closest('.details-row') : null;
+        const startRow = document.getElementById('details-start') ? document.getElementById('details-start').closest('.details-row') : null;
+        const endRow = document.getElementById('details-end') ? document.getElementById('details-end').closest('.details-row') : null;
+        const regRow = document.getElementById('details-registered') ? document.getElementById('details-registered').closest('.details-row') : null;
+
+        // helper to show the regular event details (fallback)
+        function showRegularDetails(){
+          try{
+            if(titleEl) titleEl.textContent = 'Event details';
+            if(nameRow) nameRow.style.display = '';
+            if(startRow) startRow.style.display = '';
+            if(endRow) endRow.style.display = '';
+            if(regRow) regRow.style.display = '';
+            const name = document.getElementById('details-name');
+            const start = document.getElementById('details-start');
+            const end = document.getElementById('details-end');
+            const reg = document.getElementById('details-registered');
+            if(name) name.textContent = evt.title || '';
+            if(start) start.innerHTML = formatDateForRow(evt.startDate, evt.startTime) || '';
+            if(end) end.innerHTML = formatDateForRow(evt.endDate, evt.endTime) || '';
+            if(reg) {
+              const n = Number(getNumRegistered(evt) || 0);
+              reg.textContent = n > 0 ? String(n) : '';
+            }
+            if(detailsPanel){ detailsPanel.style.display = 'block'; detailsPanel.setAttribute('aria-hidden', 'false'); }
+          }catch(e){ console.warn('showRegularDetails failed', e); }
+        }
+
+        // Try to load registrants from Firebase RTDB if available
+        try{
+          if(fbRef && fbRef.get && fbRef.ref){
+            const regRef = fbRef.ref(fbRef.rtdb, 'event_registrations/' + evt.id);
+            const snap = await fbRef.get(regRef);
+            const items = [];
+            if(snap && (typeof snap.exists === 'function' ? snap.exists() : !!snap)){
+              const val = snap.val ? snap.val() : snap;
+              if(val && typeof val === 'object'){
+                Object.keys(val).forEach(k => {
+                  const entry = val[k];
+                  if(entry && typeof entry === 'object'){
+                    const name = entry.name || entry.displayName || entry.fullName || entry.email || entry.userName || entry.username || entry.label;
+                    items.push(name || k);
+                  }else{
+                    items.push(String(entry || k));
+                  }
+                });
+              }
+            }
+
+            if(items.length){
+              // populate details panel with registrant list
+              if(titleEl) titleEl.textContent = 'Registrants';
+              // hide regular rows except the name row which we'll repurpose
+              if(nameRow) nameRow.style.display = '';
+              if(startRow) startRow.style.display = 'none';
+              if(endRow) endRow.style.display = 'none';
+              if(regRow) regRow.style.display = 'none';
+              const nameSpan = document.getElementById('details-name');
+              if(nameSpan) nameSpan.innerHTML = '<ul style="padding-left:18px;margin:0">' + items.map(n => '<li style="margin:6px 0">' + escapeHtml(n) + '</li>').join('') + '</ul>';
+              if(detailsPanel){ detailsPanel.style.display = 'block'; detailsPanel.setAttribute('aria-hidden', 'false'); }
+              return;
+            }
+          }
+        }catch(err){ console.warn('Could not load registrants from Firebase:', err); }
+
+        // Fallback: show regular event details
+        showRegularDetails();
+      }catch(e){ console.warn('showEventDetails error', e); }
+    }
+    function hideEventDetails(){ if(detailsPanel){ detailsPanel.style.display = 'none'; detailsPanel.setAttribute('aria-hidden','true'); } }
+    if(detailsClose) detailsClose.addEventListener('click', hideEventDetails);
+    // close on Escape
+    document.addEventListener('keydown', (e)=>{ if(e.key === 'Escape') hideEventDetails(); });
+
+    if(historyBtn){
+      historyBtn.addEventListener('click', ()=>{
+        // Open the dedicated history page instead of toggling in-place
+        window.location.href = 'events-history.html';
+      });
+    }
+
+
+    // wire create-event button to save into storage
+    const createEventBtn = document.getElementById('create-event');
+    // lightweight notification helper
+    function showNotification(message, success=true){
+      try{
+        let container = document.getElementById('event-notice-container');
+        if(!container){ container = document.createElement('div'); container.id = 'event-notice-container'; container.style.position='fixed'; container.style.right='18px'; container.style.top='18px'; container.style.zIndex='2000'; document.body.appendChild(container); }
+        const el = document.createElement('div'); el.textContent = message; el.style.background = success ? '#dcfce7' : '#fee2e2'; el.style.color = success ? '#065f46' : '#991b1b'; el.style.padding='10px 14px'; el.style.borderRadius='8px'; el.style.boxShadow='0 8px 24px rgba(15,23,42,0.08)'; el.style.marginTop='8px'; el.style.fontSize='13px'; container.appendChild(el);
+        setTimeout(()=>{ el.style.transition='opacity 300ms'; el.style.opacity='0'; setTimeout(()=>el.remove(),300); }, 3000);
+      }catch(e){/* ignore */}
+    }
+    if(createEventBtn){
+      createEventBtn.addEventListener('click', async ()=>{
+        const title = document.getElementById('evt-title').value.trim();
+        const sdate = document.getElementById('evt-start').value;
+        const stime = document.getElementById('evt-start-time').value;
+        const edate = document.getElementById('evt-end').value;
+        const etime = document.getElementById('evt-end-time').value;
+        const missing = [];
+        if(!title) missing.push('Title');
+        if(!sdate) missing.push('Start Date');
+        if(!stime) missing.push('Start Time');
+        if(!edate) missing.push('End Date');
+        if(!etime) missing.push('End Time');
+        if(missing.length){
+          return alert('Please complete the following fields before creating the event: ' + missing.join(', '));
+        }
+        // validate start <= end
+        try{
+          const startIso = sdate + 'T' + stime;
+          const endIso = edate + 'T' + etime;
+          if(new Date(startIso).getTime() > new Date(endIso).getTime()){
+            return alert('End date/time must be the same as or after the start date/time.');
+          }
+        }catch(e){ /* ignore parse errors */ }
+
+        // prepare new event object
+        const newEvt = { id: 'evt_'+Date.now()+'_'+Math.random().toString(36).slice(2,8), title, startDate: sdate, startTime: stime, endDate: edate, endTime: etime, numRegistered: 0, status: computeStatus({startDate: sdate, endDate: edate}), organizer: 'Pastor Raymond Pangusan', attachment: null };
+
+        // check selected file from the modal's file input
+        try{
+          const fileEl = document.getElementById('file-input');
+          const file = fileEl && fileEl.files && fileEl.files[0] ? fileEl.files[0] : null;
+          if(file){
+            // If Firebase Storage is available, upload and get a URL
+            if(fbRef && fbRef.storageInst && fbRef.storageRef && fbRef.uploadBytes && fbRef.getDownloadURL){
+              try{
+                showNotification('Uploading attachment...', true);
+                const storageRef = fbRef.storageRef(fbRef.storageInst, `Events/${newEvt.id}/${file.name}`);
+                // uploadBytes is fine for small images; resumable can be used for larger uploads
+                await fbRef.uploadBytes(storageRef, file);
+                const url = await fbRef.getDownloadURL(storageRef);
+                newEvt.attachment = url;
+              }catch(err){
+                console.warn('Storage upload failed, falling back to data URL:', err);
+                // fallback: embed as data URL so user still sees the preview
+                try{
+                  newEvt.attachment = await (new Promise((resolve, reject)=>{
+                    const r = new FileReader();
+                    r.onload = e => resolve(e.target.result);
+                    r.onerror = reject;
+                    r.readAsDataURL(file);
+                  }));
+                }catch(_){ newEvt.attachment = null; }
+              }
+            }else{
+              // no storage available: embed the file as a data URL so it shows locally
+              try{
+                newEvt.attachment = await (new Promise((resolve, reject)=>{
+                  const r = new FileReader();
+                  r.onload = e => resolve(e.target.result);
+                  r.onerror = reject;
+                  r.readAsDataURL(file);
+                }));
+              }catch(_){ newEvt.attachment = null; }
+            }
+          }
+        }catch(e){ console.warn('Attachment handling error:', e); }
+
+        // attach creator uid if available
+        try{ newEvt.creator = fbRef && fbRef.auth && fbRef.auth.currentUser ? fbRef.auth.currentUser.uid : null; }catch(e){ newEvt.creator = null; }
+  // persist locally and render (respecting active filters)
+  events.push(newEvt);
+  saveEvents(events);
+  try{ applyFiltersAndRender(); }catch(e){ renderEventsList(events); }
+        showNotification('Event saved locally', true);
+
+        // attempt to write to Firebase RTDB (queued if not ready)
+        try{
+          // If the event is already accomplished, write it into the dedicated
+          // EventHistory node instead of the live Events node.
+          if(isEventAccomplished(newEvt)){
+            const res = await sendToFirebase('set', 'EventHistory/' + newEvt.id, newEvt);
+            console.log('sendToFirebase result for history event', newEvt.id, res);
+            // also attempt to remove from Events in case it exists there
+            try{ await sendToFirebase('remove', 'Events/' + newEvt.id); }catch(_e){}
+            if(res && res.queued) showNotification('Saved locally — will sync to Firebase when online', true);
+            else showNotification('Event saved to EventHistory on Firebase', true);
+          }else{
+            const res = await sendToFirebase('set', 'Events/' + newEvt.id, newEvt);
+            console.log('sendToFirebase result for', newEvt.id, res);
+            if(res && res.queued){
+              showNotification('Saved locally — will sync to Firebase when online', true);
+            }else{
+              showNotification('Event saved to Firebase', true);
+            }
+          }
+        }catch(err){
+          console.error('Firebase set error:', err);
+          const msg = err && err.message ? err.message : 'Firebase write failed';
+          showNotification('Saved locally — Firebase write failed: ' + msg, false);
+        }
+
+        // close modal
+        const modal = document.getElementById('create-event-modal'); if(modal){ modal.style.display='none'; document.body.style.overflow=''; }
+      });
+    }
+
+    // Diagnostic and sync helpers (DevTools-friendly)
+    function showLocalEvents(){ try{ console.log('Local events:', events || []); showNotification('Local events printed to console', true); }catch(e){ console.error(e); } }
+    window.showLocalEvents = showLocalEvents;
+
+    // Show registrants modal: one-time read from RTDB at 'event_registrations/<id>' if available
+    async function showRegistrants(eventId){
+      try{
+        const modal = document.getElementById('registrants-modal');
+        const listEl = document.getElementById('registrants-list');
+        if(!modal || !listEl) return;
+        listEl.innerHTML = '<div style="color:#6b7280">Loading registrants...</div>';
+        modal.style.display = 'flex'; document.body.style.overflow = 'hidden';
+
+        // If Firebase is available, attempt a one-time read
+        if(fbRef && fbRef.get && fbRef.ref){
+          try{
+            const regRef = fbRef.ref(fbRef.rtdb, 'event_registrations/' + eventId);
+            const snap = await fbRef.get(regRef);
+            if(snap && (typeof snap.exists === 'function' ? snap.exists() : !!snap)){
+              const val = snap.val ? snap.val() : snap;
+              const items = [];
+              if(val && typeof val === 'object'){
+                Object.keys(val).forEach(k => {
+                  const entry = val[k];
+                  if(entry && typeof entry === 'object'){
+                    const name = entry.name || entry.displayName || entry.fullName || entry.email || entry.userName || entry.username || entry.label;
+                    items.push(name || k);
+                  }else{
+                    // value might be a simple flag or uid
+                    items.push(String(k));
+                  }
+                });
+              }
+              if(items.length){
+                listEl.innerHTML = '<ul style="padding-left:18px;margin:0">' + items.map(n => '<li style="margin:6px 0">' + escapeHtml(n) + '</li>').join('') + '</ul>';
+                return;
+              }
+            }
+            // no registrants
+            listEl.innerHTML = '<div style="color:#6b7280">No registrants found for this event.</div>';
+            return;
+          }catch(err){
+            console.warn('Failed to load registrants from Firebase', err);
+            listEl.innerHTML = '<div style="color:#6b7280">Unable to load registrants (offline or permission denied).</div>';
+            return;
+          }
+        }
+
+        // If Firebase not available, show helpful message
+        listEl.innerHTML = '<div style="color:#6b7280">Registrants unavailable while offline. Try syncing or open Event History.</div>';
+      }catch(e){ console.warn('showRegistrants error', e); }
+    }
+
+    // hide registrants modal helper
+    (function(){
+      const modal = document.getElementById('registrants-modal');
+      const closeBtn = document.getElementById('registrants-close');
+      const okBtn = document.getElementById('registrants-ok');
+      function hide(){ if(modal){ modal.style.display='none'; document.body.style.overflow=''; } }
+      if(closeBtn) closeBtn.addEventListener('click', hide);
+      if(okBtn) okBtn.addEventListener('click', hide);
+      if(modal) modal.addEventListener('click', function(e){ if(e.target === modal) hide(); });
+    })();
+
+    async function syncEventsToFirebase(){
+      if(!events || !events.length){ showNotification('No local events to sync', false); return {success:0, queued:0, failed:0}; }
+      showNotification('Syncing events to Firebase...', true);
+      let success = 0, queued = 0, failed = 0;
+      for(const ev of events){
+        try{
+          if(isEventAccomplished(ev)){
+            // Move accomplished events into the dedicated history node
+            const res = await sendToFirebase('set', 'EventHistory/' + ev.id, ev);
+            try{ await sendToFirebase('remove', 'Events/' + ev.id); }catch(_){ }
+            if(res && res.queued) queued++; else success++;
+          }else{
+            const res = await sendToFirebase('set', 'Events/' + ev.id, ev);
+            if(res && res.queued) queued++; else success++;
+          }
+        }catch(err){ console.error('Sync error for', ev.id, err); failed++; }
+      }
+      showNotification(`Sync complete — ${success} uploaded, ${queued} queued, ${failed} failed`, failed === 0);
+      console.log('syncEventsToFirebase summary', {success, queued, failed});
+      return {success, queued, failed};
+    }
+    window.syncEventsToFirebase = syncEventsToFirebase;
+
+    // Manual sync button removed — events are synced automatically after local changes.
+
+    // Wire modal buttons and delete behavior (update storage on delete)
+    const deleteModal = document.getElementById('delete-confirm-modal');
+    if(deleteModal){
+      const cancelDelete = document.getElementById('cancel-delete-btn');
+      const confirmDelete = document.getElementById('confirm-delete-btn');
+      cancelDelete && cancelDelete.addEventListener('click', ()=>{ deleteModal.style.display = 'none'; document.body.style.overflow = ''; deleteModal.pendingRow = null; });
+      confirmDelete && confirmDelete.addEventListener('click', ()=>{
+        if(deleteModal.pendingRow){
+          const id = deleteModal.pendingRow.dataset.id;
+          if(id){ events = events.filter(x => x.id !== id); saveEvents(events); try{ sendToFirebase('remove', 'Events/' + id).catch(()=>{}); }catch(e){} }
+          // re-render filtered list to reflect deletion
+          try{ applyFiltersAndRender(); }catch(e){ /* fallback: remove DOM node */ deleteModal.pendingRow.remove(); }
+        }
+        deleteModal.style.display = 'none'; document.body.style.overflow = ''; deleteModal.pendingRow = null;
+      });
+      // close modal when clicking backdrop
+      deleteModal.addEventListener('click', (e)=>{ if(e.target === deleteModal){ deleteModal.style.display = 'none'; document.body.style.overflow = ''; deleteModal.pendingRow = null; } });
+    }
+  });
+</script>

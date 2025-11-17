@@ -1,0 +1,152 @@
+<!doctype html>
+<html>
+  <head>
+    <meta charset="utf-8" />
+    <meta http-equiv="X-UA-Compatible" content="IE=edge" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <!-- Bootstrap CSS -->
+  <link rel="stylesheet" href="node_modules/bootstrap/dist/css/bootstrap.min.css">
+    <title>Joyful Desktop App</title>
+    <style>
+      :root{--bg1:#bfe9ff;--bg2:#fff;--card:#f8fbff}
+      html,body{height:100%;}
+      body{font-family: system-ui, Arial, sans-serif; margin:0; background:linear-gradient(135deg,#cfeaff,#ffffff);}
+      .bg-wrapper{position:fixed; inset:0; background:radial-gradient(circle at 10% 80%, rgba(199,230,255,1) 0 20%, transparent 40%), radial-gradient(circle at 90% 60%, rgba(174,216,255,1) 0 18%, transparent 42%); z-index:0}
+      .login-wrap{position:relative; min-height:100vh; z-index:1}
+  .login-card{width:640px; max-width:92%; background:linear-gradient(180deg, rgba(255,255,255,0.98), rgba(248,253,255,0.98)); border-radius:20px; box-shadow:0 18px 48px rgba(31,66,113,0.12); padding-top:84px;}
+  .avatar-wrap{position:absolute; left:50%; transform:translateX(-50%); top:10px; }
+  .avatar{width:220px; height:220px; border-radius:100%; display:block; box-shadow:none; border:none; background:transparent}
+  .card-body{padding-top:24px}
+  .input-block{background:#2f6fc1; border-radius:6px; padding:6px 8px; align-items:center}
+  .input-block .icon-block{background:rgba(0,0,0,0.08); width:44px; height:44px; display:inline-flex; align-items:center; justify-content:center; color:#fff; margin-right:12px; border-radius:4px}
+  .input-block input{background:transparent; color:#fff; box-shadow:none; border:none; height:44px}
+  .input-block .icon-eye{background:transparent; border:none; color:#fff; margin-left:8px}
+  .btn-login{background:#2f6fc1; color:#fff; padding:12px 36px; border-radius:999px; display:block; margin:14px auto 0; width:70%;}
+  .btn-login:focus{box-shadow:none}
+  .text-muted{color:rgba(0,0,0,0.5)}
+  .placeholder-white::placeholder{color:rgba(255,255,255,0.9)}
+  .register-btn{background:transparent;border:none;color:#0d6efd;padding:0;margin:0;font-weight:500;cursor:pointer}
+  .register-btn:focus{outline:none;box-shadow:none}
+    </style>
+    <script>
+      try{ 
+        if(window && window.electronAPI){ 
+          if(typeof window.electronAPI.setMenuBarVisibility==='function') window.electronAPI.setMenuBarVisibility(false);
+          if(typeof window.electronAPI.setFullScreen==='function') window.electronAPI.setFullScreen(true);
+        }
+      }catch(e){}
+      // legacy fallbacks for older Electron versions exposing `remote` via require
+      try{
+        if(window && window.require){
+          const _e = window.require('electron');
+          const _r = _e && _e.remote ? _e.remote : (window.remote || null);
+          if(_r && _r.getCurrentWindow){
+            try{ _r.getCurrentWindow().setMenuBarVisibility(false); }catch(e){}
+            try{ _r.getCurrentWindow().setFullScreen(true); }catch(e){}
+          }
+        }
+      }catch(e){}
+    </script>
+  </head>
+  <body>
+    <div class="bg-wrapper"></div>
+    <div class="login-wrap d-flex align-items-center justify-content-center">
+      <div class="login-card">
+        <div class="avatar-wrap d-flex justify-content-center">
+            <img src="assets/person.png" alt="avatar" class="avatar img-fluid">
+          </div>
+
+
+        <div class="card-body px-4 py-4">
+        
+
+          <div class="mb-3 d-flex align-items-center input-block">
+            <span class="icon-block"><span class="iconify" data-icon="mdi:account" data-inline="false"></span></span>
+            <input id="login-username" type="text" class="form-control form-control-lg border-0 bg-transparent text-white placeholder-white" placeholder="Username">
+          </div>
+
+          <div class="mb-3 d-flex align-items-center input-block">
+            <span class="icon-block"><span class="iconify" data-icon="mdi:lock" data-inline="false"></span></span>
+            <input id="login-password" type="password" class="form-control form-control-lg border-0 bg-transparent text-white placeholder-white" placeholder="Password">
+            <button id="toggle-password-btn" class="btn icon-eye" aria-label="toggle-password" type="button" style="background:transparent;border:none;padding:0;margin-left:8px;display:inline-flex;align-items:center">
+              <span class="iconify eye-open" data-icon="mdi:eye" data-inline="false" style="display:none"></span>
+              <span class="iconify eye-closed" data-icon="mdi:eye-off" data-inline="false" style="display:inline-flex"></span>
+            </button>
+          </div>
+
+          <div class="d-flex justify-content-between align-items-center mb-3">
+            <div></div>
+            <div></div>
+          </div>
+
+          <div id="login-msg" style="text-align:center;margin-bottom:8px;color:#b91c1c"></div>
+          <button id="login-btn" class="btn btn-login btn-block">Login</button>
+          <!-- Attendance quick link added below the login button -->
+          <a id="attendance-btn" class="btn btn-login btn-block" href="attendance.html" style="display:block;margin:10px auto 0;width:70%;text-decoration:none;text-transform:capitalize;">attendance</a>
+        </div>
+      </div>
+    </div>
+
+    <!-- Iconify -->
+    <script src="node_modules/@iconify/iconify/dist/iconify.min.js"></script>
+
+    <script type="module">
+      import LocalAuth from './local-auth.js';
+
+      window.addEventListener('DOMContentLoaded', () => {
+        const msg = document.getElementById('login-msg');
+        document.getElementById('login-btn').addEventListener('click', async () => {
+          msg.textContent = '';
+          const username = document.getElementById('login-username').value.trim();
+          const password = document.querySelector('input[type="password"]').value;
+          if(!username || !password) return msg.textContent = 'Username and password are required.';
+          try{
+            const user = await LocalAuth.signIn(username, password);
+            // persist current user locally (prefer email, then username, then the entered identifier)
+            try { localStorage.setItem('currentUser', user && (user.email || user.username) ? (user.email || user.username) : username); } catch(e){}
+            // Redirect based on role (look up by email or username)
+            const lookupId = user && (user.email || user.username) ? (user.email || user.username) : username;
+            const stored = LocalAuth.getUser(lookupId);
+            const role = stored && stored.profile && stored.profile.role ? stored.profile.role : 'user';
+            if (role === 'admin') {
+              window.location.href = 'dashboard.html';
+              return;
+            }
+            msg.style.color = '#16a34a';
+            msg.textContent = 'Login successful.';
+          } catch(err){
+            msg.style.color = '#b91c1c';
+            msg.textContent = 'Login failed: ' + (err && err.message ? err.message : String(err));
+          }
+        });
+        // create-admin inline removed; admin account is seeded in local-auth for local testing
+      });
+      // Password visibility toggle: wire after DOM ready
+      (function(){
+        try{
+          const btn = document.getElementById('toggle-password-btn');
+          const pwd = document.getElementById('login-password') || document.querySelector('input[type="password"]');
+          if(!btn || !pwd) return;
+          const eyeOpen = btn.querySelector('.eye-open');
+          const eyeClosed = btn.querySelector('.eye-closed');
+          btn.addEventListener('click', function(e){
+            try{
+              if(pwd.type === 'password'){
+                pwd.type = 'text';
+                if(eyeOpen) eyeOpen.style.display = 'inline-flex';
+                if(eyeClosed) eyeClosed.style.display = 'none';
+              } else {
+                pwd.type = 'password';
+                if(eyeOpen) eyeOpen.style.display = 'none';
+                if(eyeClosed) eyeClosed.style.display = 'inline-flex';
+              }
+              // move focus back to password field to preserve UX
+              try{ pwd.focus(); }catch(_){ }
+            }catch(e){}
+          });
+        }catch(e){}
+      })();
+    </script>
+  </body>
+</html>
+

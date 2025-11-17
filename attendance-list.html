@@ -1,0 +1,295 @@
+<!doctype html>
+<html>
+  <head>
+    <meta charset="utf-8" />
+    <meta http-equiv="X-UA-Compatible" content="IE=edge" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>Attendance — Joyful Desktop App</title>
+    <link rel="stylesheet" href="node_modules/bootstrap/dist/css/bootstrap.min.css">
+    <script src="node_modules/@iconify/iconify/dist/iconify.min.js"></script>
+    <style>
+      :root{--bg1:#f6f8fb;--card:#fff;--accent:#1e66d6}
+      html,body{height:100%;}
+      body{font-family: system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial; margin:0; background:var(--bg1);}
+      .app {display:flex; min-height:100vh}
+      .sidebar{width:260px; background:#fff; border-right:1px solid rgba(0,0,0,0.04); padding:28px 18px}
+      .logo{display:flex; align-items:center; gap:12px; margin-bottom:22px}
+      .logo .mark{width:56px;height:56px;border-radius:999px;background:linear-gradient(180deg,var(--accent),#2f8ff6);display:flex;align-items:center;justify-content:center;color:#fff;font-weight:700}
+      .nav-item{display:flex;align-items:center;gap:12px;padding:12px 14px;border-radius:8px;color:#222;margin-bottom:8px}
+      .nav-item.active{background:linear-gradient(90deg,#1e66d6 0%, #2f8ff6 100%);color:#fff}
+      .content{flex:1;padding:22px}
+      .header{display:flex;align-items:center;justify-content:space-between;margin-bottom:18px}
+      .controls{display:flex;gap:12px;align-items:center}
+      .table-wrap{background:#fff;padding:18px;border-radius:12px;box-shadow:0 6px 18px rgba(15,23,42,0.04)}
+      table.attendance{width:100%;border-collapse:collapse}
+      table.attendance th, table.attendance td{padding:18px 12px;text-align:left;border-bottom:1px solid #f3f4f6}
+      table.attendance th{color:#6b7280;font-weight:700}
+      .status-present{color:#16a34a;font-weight:600}
+      .status-absent{color:#ef4444;font-weight:600}
+      .pagination-wrap{display:flex;justify-content:space-between;align-items:center;margin-top:12px}
+      @media (max-width:900px){.sidebar{display:none}}
+    </style>
+  </head>
+  <body>
+    <div class="app">
+      <aside class="sidebar">
+        <div class="logo">
+          <div class="mark">J</div>
+          <div>
+            <div style="font-weight:700">Joyful Church</div>
+            <div style="font-size:12px;color:#6b7280">Admin panel</div>
+          </div>
+        </div>
+        <nav>
+          <a class="nav-item" href="dashboard.html"><span class="iconify" data-icon="mdi:view-dashboard" data-inline="false"></span><span>Dashboard</span></a>
+          <a class="nav-item" href="events.html"><span class="iconify" data-icon="mdi:calendar" data-inline="false"></span><span>Event</span></a>
+          <a class="nav-item" href="members.html"><span class="iconify" data-icon="mdi:account-group" data-inline="false"></span><span>Member List</span></a>
+          <a class="nav-item active" href="attendance-list.html"><span class="iconify" data-icon="mdi:account-check" data-inline="false"></span><span>Attendance List</span></a>
+          <a class="nav-item" href="announcement.html"><span class="iconify" data-icon="mdi:bullhorn" data-inline="false"></span><span>Announcement</span></a>
+          <a class="nav-item" href="register-list.html"><span class="iconify" data-icon="mdi:account" data-inline="false"></span><span>Register List</span></a>
+          <a class="nav-item" href="PrayerRequest.html"><span class="iconify" data-icon="mdi:message-text" data-inline="false"></span><span>Prayer Requests</span></a>
+        </nav>
+      </aside>
+
+      <main class="content">
+  <!-- top navbar removed -->
+        <div class="header">
+          <h2 style="margin:0">Attendance</h2>
+          <div class="controls">
+              <select id="attendance-month-select" class="form-select" style="width:200px">
+                <option value="">All Months</option>
+              </select>
+              <select id="attendance-date-select" class="form-select" style="width:200px">
+              </select>
+              <div style="width:360px;"><input id="attendance-search" class="form-control" placeholder="Search name" /></div>
+          </div>
+        </div>
+
+  <div class="table-wrap">
+          <table class="attendance">
+            <thead>
+              <tr>
+                <th style="width:60px">#</th>
+                <th>Name</th>
+                <th style="width:160px">Status</th>
+                <th style="width:260px">Date</th>
+              </tr>
+            </thead>
+            <tbody id="attendance-tbody">
+              <!-- Attendance rows will be populated from Firebase RTDB -->
+            </tbody>
+          </table>
+
+          <div class="pagination-wrap">
+            <div style="color:#6b7280">Displaying 1 Out of 1</div>
+            <div><button class="btn btn-sm">❮</button> <button class="btn btn-sm">❯</button></div>
+          </div>
+        </div>
+        
+      </main>
+    </div>
+  </div>
+  <!-- Fetch and render attendance records from Firebase RTDB -->
+  <script type="module">
+    (async function(){
+      try{
+        const mod = await import('./firebase-init.js');
+        const dbmod = await import('https://www.gstatic.com/firebasejs/9.22.2/firebase-database.js');
+        const rtdb = mod.rtdb;
+        const ref = dbmod.ref;
+        const get = dbmod.get;
+        const onValue = dbmod.onValue;
+        const attendanceRef = ref(rtdb, 'Attendance');
+        const tbody = document.getElementById('attendance-tbody');
+
+        // fullAttendance holds the latest full set of attendance records from RTDB
+        let fullAttendance = [];
+
+        function render(list){
+          tbody.innerHTML = '';
+          if(!list || !list.length){
+            const tr = document.createElement('tr');
+            tr.innerHTML = `<td colspan="4" style="color:#6b7280;text-align:center;padding:28px">No attendance records found.</td>`;
+            tbody.appendChild(tr);
+            return;
+          }
+          list.forEach((item, idx) =>{
+            const tr = document.createElement('tr');
+            // attach dataset id so delete can target the correct RTDB child
+            if(item && item.id) tr.dataset.id = item.id;
+            const name = item.name || item.email || 'Unknown';
+            const status = '<span class="status-present">Present</span>';
+            // prefer precomputed friendly date label, fall back to attempting conversion
+            let dateStr = item && item._dateLabel ? item._dateLabel : '';
+            try{ if(!dateStr) dateStr = new Date(item.ts || item.iso).toLocaleDateString(); }catch(e){ dateStr = item.iso || ''; }
+            tr.innerHTML = `<td>${idx+1}</td><td>${escapeHtml(name)}</td><td>${status}</td><td>${escapeHtml(dateStr)}</td>`;
+            tbody.appendChild(tr);
+          });
+        }
+
+        function escapeHtml(s){ return (s||'').toString().replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;'); }
+
+        // helper: derive a date key (YYYY-MM-DD) and a friendly label from a record
+        function deriveDateInfo(item){
+          let ms = null;
+          try{
+            const ts = item && (item.ts || item.iso || item.time || item.timestamp || null);
+            if(ts == null) return { key: '', label: '' };
+            if(typeof ts === 'number') ms = ts;
+            else if(typeof ts === 'string'){
+              const n = Number(ts);
+              if(!isNaN(n) && ts.trim().length > 0) ms = n;
+              else {
+                const p = Date.parse(ts);
+                if(!isNaN(p)) ms = p;
+              }
+            }
+            if(ms != null && ms < 1e12) ms = ms * 1000; // seconds -> ms
+            const d = new Date(ms || Date.now());
+            const key = d.toISOString().slice(0,10); // YYYY-MM-DD
+            // label should be date-only (no time)
+            const label = d.toLocaleDateString();
+            return { key, label };
+          }catch(e){ return { key: '', label: '' }; }
+        }
+
+        // initial load
+        const snap = await get(attendanceRef);
+        const list = [];
+        if(snap && snap.exists && snap.exists()){
+          const data = snap.val();
+          Object.keys(data).forEach(k => {
+            const v = data[k]; v.id = k;
+            const info = deriveDateInfo(v);
+            v._dateKey = info.key; v._dateLabel = info.label;
+            list.push(v);
+          });
+          // sort by timestamp desc
+          list.sort((a,b)=> (b.ts||0) - (a.ts||0));
+        }
+        // store full copy for filtering
+        fullAttendance = list.slice();
+        // populate date and month dropdowns with unique dates and months
+        try{
+          const dateSelect = document.getElementById('attendance-date-select');
+          const monthSelect = document.getElementById('attendance-month-select');
+          if(dateSelect){
+            dateSelect.innerHTML = '';
+            const uniq = Array.from(new Set(fullAttendance.map(x=>x._dateKey).filter(Boolean)));
+            uniq.sort((a,b)=> b.localeCompare(a));
+            uniq.forEach(k => { const opt = document.createElement('option'); opt.value = k; opt.textContent = fullAttendance.find(x=>x._dateKey===k)._dateLabel || k; dateSelect.appendChild(opt); });
+          }
+          if(monthSelect){
+            monthSelect.innerHTML = '';
+            const allM = document.createElement('option'); allM.value = ''; allM.textContent = 'All Months'; monthSelect.appendChild(allM);
+            // build unique months (YYYY-MM) from _dateKey values
+            const uniqMonths = Array.from(new Set(fullAttendance.map(x=> x._dateKey ? x._dateKey.slice(0,7) : '').filter(Boolean)));
+            uniqMonths.sort((a,b)=> b.localeCompare(a));
+            uniqMonths.forEach(mk => {
+              const opt = document.createElement('option'); opt.value = mk;
+              try{ const d = new Date(mk + '-01'); opt.textContent = d.toLocaleString(undefined, { month: 'long', year: 'numeric' }); }
+              catch(e){ opt.textContent = mk; }
+              monthSelect.appendChild(opt);
+            });
+          }
+        }catch(e){}
+          // helper to populate date options, optionally filtered by monthKey (YYYY-MM)
+          function populateDateOptions(monthKey){
+            try{
+              const dateSelect = document.getElementById('attendance-date-select');
+              if(!dateSelect) return;
+              dateSelect.innerHTML = '';
+              let uniq = fullAttendance.map(x=>x._dateKey).filter(Boolean);
+              if(monthKey) uniq = uniq.filter(k => k.slice(0,7) === monthKey);
+              uniq = Array.from(new Set(uniq));
+              uniq.sort((a,b)=> b.localeCompare(a));
+              uniq.forEach(k => { const opt = document.createElement('option'); opt.value = k; opt.textContent = (fullAttendance.find(x=>x._dateKey===k) || {})._dateLabel || k; dateSelect.appendChild(opt); });
+            }catch(e){/* ignore */}
+          }
+
+          // populate month dropdown
+          try{
+            const monthSelect = document.getElementById('attendance-month-select');
+            if(monthSelect){
+              monthSelect.innerHTML = '';
+              const allM = document.createElement('option'); allM.value = ''; allM.textContent = 'All Months'; monthSelect.appendChild(allM);
+              const uniqMonths = Array.from(new Set(fullAttendance.map(x=> x._dateKey ? x._dateKey.slice(0,7) : '').filter(Boolean)));
+              uniqMonths.sort((a,b)=> b.localeCompare(a));
+              uniqMonths.forEach(mk => {
+                const opt = document.createElement('option'); opt.value = mk;
+                try{ const d = new Date(mk + '-01'); opt.textContent = d.toLocaleString(undefined, { month: 'long', year: 'numeric' }); }
+                catch(e){ opt.textContent = mk; }
+                monthSelect.appendChild(opt);
+              });
+            }
+          }catch(e){}
+
+          // initially populate date options without filtering (show all dates)
+          populateDateOptions();
+        render(list);
+
+          // realtime updates
+          try{ onValue(attendanceRef, (s)=>{
+          const arr = [];
+          const d = s.val();
+          if(d){ Object.keys(d).forEach(k=>{ const v = d[k]; v.id = k; const info = deriveDateInfo(v); v._dateKey = info.key; v._dateLabel = info.label; arr.push(v); }); arr.sort((a,b)=> (b.ts||0) - (a.ts||0)); }
+          fullAttendance = arr.slice();
+          // refresh date and month dropdowns
+          try{
+            const dateSelect = document.getElementById('attendance-date-select');
+            const monthSelect = document.getElementById('attendance-month-select');
+            if(dateSelect){ dateSelect.innerHTML = ''; const uniq = Array.from(new Set(fullAttendance.map(x=>x._dateKey).filter(Boolean))); uniq.sort((a,b)=> b.localeCompare(a)); uniq.forEach(k=>{ const opt=document.createElement('option'); opt.value=k; opt.textContent = fullAttendance.find(x=>x._dateKey===k)._dateLabel || k; dateSelect.appendChild(opt); }); }
+            if(monthSelect){ monthSelect.innerHTML = ''; const allM = document.createElement('option'); allM.value=''; allM.textContent='All Months'; monthSelect.appendChild(allM); const uniqMonths = Array.from(new Set(fullAttendance.map(x=> x._dateKey ? x._dateKey.slice(0,7) : '').filter(Boolean))); uniqMonths.sort((a,b)=> b.localeCompare(a)); uniqMonths.forEach(mk=>{ const opt=document.createElement('option'); opt.value=mk; try{ const dd=new Date(mk+'-01'); opt.textContent = dd.toLocaleString(undefined, { month: 'long', year: 'numeric' }); }catch(e){ opt.textContent = mk; } monthSelect.appendChild(opt); }); }
+          }catch(e){}
+          // when realtime updates arrive, repopulate month dropdown and date options
+          try{
+            const monthSelect = document.getElementById('attendance-month-select');
+            if(monthSelect){
+              monthSelect.innerHTML = '';
+              const allM = document.createElement('option'); allM.value=''; allM.textContent='All Months'; monthSelect.appendChild(allM);
+              const uniqMonths = Array.from(new Set(fullAttendance.map(x=> x._dateKey ? x._dateKey.slice(0,7) : '').filter(Boolean)));
+              uniqMonths.sort((a,b)=> b.localeCompare(a));
+              uniqMonths.forEach(mk=>{ const opt=document.createElement('option'); opt.value=mk; try{ const dd=new Date(mk+'-01'); opt.textContent = dd.toLocaleString(undefined, { month: 'long', year: 'numeric' }); }catch(e){ opt.textContent = mk; } monthSelect.appendChild(opt); });
+            }
+            // repopulate date options filtered by currently selected month (if any)
+            const ms = document.getElementById('attendance-month-select');
+            populateDateOptions(ms && ms.value ? ms.value : null);
+          }catch(e){}
+          // apply current filters
+          applyFilters();
+        }); }catch(e){ /* ignore realtime attach errors */ }
+
+        // Apply current search/date filters and render
+        function applyFilters(){
+          const qEl = document.getElementById('attendance-search');
+          const sel = document.getElementById('attendance-date-select');
+          const monthSel = document.getElementById('attendance-month-select');
+          const q = qEl && qEl.value ? qEl.value.trim().toLowerCase() : '';
+          const dateKey = sel && sel.value ? sel.value : '';
+          const monthKey = monthSel && monthSel.value ? monthSel.value : '';
+          let shown = fullAttendance.slice();
+          // exact date filter has priority; otherwise apply month filter if set
+          if(dateKey){ shown = shown.filter(x => x._dateKey === dateKey); }
+          else if(monthKey){ shown = shown.filter(x => x._dateKey && x._dateKey.slice(0,7) === monthKey); }
+          if(q){ shown = shown.filter(x => {
+            const name = (x.name || x.email || '').toString().toLowerCase();
+            return name.includes(q);
+          }); }
+          render(shown);
+        }
+
+        // wire search, date and month controls
+        try{
+          const searchEl = document.getElementById('attendance-search');
+          if(searchEl){ searchEl.addEventListener('input', applyFilters); }
+          const selectEl = document.getElementById('attendance-date-select');
+          if(selectEl){ selectEl.addEventListener('change', applyFilters); }
+          const monthEl = document.getElementById('attendance-month-select');
+          if(monthEl){ monthEl.addEventListener('change', ()=>{ populateDateOptions(monthEl.value); applyFilters(); }); }
+        }catch(e){ }
+
+      }catch(err){ console.warn('Could not load attendance from Firebase:', err); }
+    })();
+  </script>
+  </body>
+</html>

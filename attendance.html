@@ -1,0 +1,228 @@
+<!doctype html>
+<html>
+	<head>
+		<meta charset="utf-8" />
+		<meta http-equiv="X-UA-Compatible" content="IE=edge" />
+		<meta name="viewport" content="width=device-width,initial-scale=1" />
+		<title>Attendance — Joyful Desktop App</title>
+		<link rel="stylesheet" href="node_modules/bootstrap/dist/css/bootstrap.min.css">
+		<script src="node_modules/@iconify/iconify/dist/iconify.min.js"></script>
+		<style>
+			:root{--accent:#2f6fc1}
+			html,body{height:100%;}
+			body{font-family: system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial; margin:0; background:radial-gradient(circle at 10% 80%, rgba(199,230,255,1) 0 18%, transparent 40%), radial-gradient(circle at 90% 60%, rgba(174,216,255,1) 0 18%, transparent 42%);}
+			.center-wrap{min-height:100vh;display:flex;align-items:center;justify-content:center}
+			.card-form{width:520px;max-width:92%;background:transparent;border-radius:12px;padding:0;display:flex;flex-direction:column;align-items:center}
+			.input-pill{width:100%;background:var(--accent);border-radius:10px;padding:10px 14px;display:flex;align-items:center;gap:12px;color:#fff;box-shadow:0 12px 36px rgba(31,66,113,0.06)}
+			.input-pill .icon-box{width:44px;height:44px;background:rgba(0,0,0,0.12);display:inline-flex;align-items:center;justify-content:center;border-radius:6px}
+			.input-pill input{background:transparent;border:none;outline:none;color:#fff;font-size:15px;width:100%;padding:10px;caret-color:#fff}
+			/* placeholder color rules to ensure placeholder text is visible on blue background */
+			.input-pill input::placeholder{color:rgba(255,255,255,0.85);opacity:1}
+			.input-pill input:-ms-input-placeholder{color:rgba(255,255,255,0.85)}
+			.input-pill input::-ms-input-placeholder{color:rgba(255,255,255,0.85)}
+			.submit-btn{margin-top:18px;width:100%;background:var(--accent);color:#fff;border:none;padding:12px;border-radius:10px;font-weight:600;box-shadow:0 12px 36px rgba(31,66,113,0.06)}
+			.submit-btn:active{transform:translateY(1px)}
+			@media (max-width:520px){ .input-pill .icon-box{width:40px;height:40px} }
+		</style>
+	</head>
+	<body>
+		<!-- Back button (blue & white) -->
+		<button id="back-btn-att" aria-label="Back" title="Back" style="position:fixed;left:16px;top:16px;z-index:1500;padding:8px 10px;border-radius:8px;border:none;background:#0b63d6;color:#fff;box-shadow:0 8px 24px rgba(11,99,214,0.16);cursor:pointer;display:flex;align-items:center;gap:8px;transition:transform 120ms, box-shadow 120ms">
+			<span class="iconify" data-icon="mdi:arrow-left" data-inline="false" style="font-size:18px;color:#fff"></span>
+			<span id="back-btn-text" style="font-size:13px;color:#fff">Back</span>
+		</button>
+		<div class="center-wrap">
+			<div class="card-form">
+				<form id="attendance-form" style="width:100%">
+					<div class="input-pill">
+						<div class="icon-box"><span class="iconify" data-icon="mdi:account" data-inline="false" style="color:#fff;font-size:20px"></span></div>
+						<input id="full-name" type="text" placeholder="Email" aria-label="Full Name" />
+					</div>
+
+					<button type="submit" class="submit-btn">Submit</button>
+				</form>
+			</div>
+		</div>
+
+			<!-- Success / Error modals -->
+			<div id="att-success-modal" style="display:none;position:fixed;inset:0;align-items:center;justify-content:center;padding:40px;z-index:1400">
+				<div style="width:640px;max-width:92%;background:#fff;border-radius:16px;padding:28px;box-shadow:0 28px 60px rgba(15,23,42,0.12);text-align:center;">
+					<!-- try to show custom image first, fallback to icon if missing -->
+					<img id="att-success-img" src="assets/att-success.png" alt="Success" style="width:72px;height:72px;border-radius:999px;display:inline-block;object-fit:cover;margin:0 auto 18px" onload="(function(){var ic=document.getElementById('att-success-icon'); if(ic) ic.style.display='none'; this.style.display='inline-block';})();" onerror="this.style.display='none';document.getElementById('att-success-icon') && (document.getElementById('att-success-icon').style.display='inline-flex');" />
+					<div id="att-success-icon" style="width:72px;height:72px;background:#0b63d6;border-radius:999px;color:#fff;display:none;align-items:center;justify-content:center;font-size:36px;margin:0 auto 18px;display:inline-flex">✔</div>
+					<h2 style="color:#0b63d6;margin:6px 0 10px">Success</h2>
+					<p style="color:#6b7280;margin:0 0 18px">Your attendance has been recorded. We look forward to seeing you!</p>
+					<button id="att-success-ok" style="background:#3b82f6;color:#fff;border:none;padding:12px 28px;border-radius:24px;font-weight:600">Ok</button>
+				</div>
+			</div>
+
+			<div id="att-error-modal" style="display:none;position:fixed;inset:0;align-items:center;justify-content:center;padding:40px;z-index:1400">
+				<div style="width:640px;max-width:92%;background:#fff;border-radius:16px;padding:28px;box-shadow:0 28px 60px rgba(15,23,42,0.12);text-align:center;">
+					<!-- try to show custom error image first, fallback to icon if missing -->
+					<img id="att-error-img" src="assets/att-error.png" alt="Error" style="width:72px;height:72px;border-radius:999px;display:inline-block;object-fit:cover;margin:0 auto 18px" onload="(function(){var ic=document.getElementById('att-error-icon'); if(ic) ic.style.display='none'; this.style.display='inline-block';})();" onerror="this.style.display='none';document.getElementById('att-error-icon') && (document.getElementById('att-error-icon').style.display='inline-flex');" />
+					<div id="att-error-icon" style="width:72px;height:72px;background:#ef4444;border-radius:999px;color:#fff;display:none;align-items:center;justify-content:center;font-size:36px;margin:0 auto 18px;display:inline-flex">✖</div>
+					<h2 id="att-error-title" style="color:#ef4444;margin:6px 0 10px">Error</h2>
+					<p id="att-error-msg" style="color:#6b7280;margin:0 0 18px">Unable to submit attendance. Please try again.</p>
+					<button id="att-error-try" style="background:#ef4444;color:#fff;border:none;padding:12px 28px;border-radius:24px;font-weight:600">Try again</button>
+				</div>
+			</div>
+
+			<script type="module">
+				// Verify email against Firebase RTDB and write attendance record
+				document.getElementById('attendance-form').addEventListener('submit', async function(e){
+					e.preventDefault();
+					const email = (document.getElementById('full-name').value || '').trim();
+					if(!email){
+						showError('Please enter email');
+						return;
+					}
+					// basic email format
+					const re = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+					if(!re.test(email)){
+						showError('Please enter a valid email address');
+						return;
+					}
+
+					try{
+						const mod = await import('./firebase-init.js');
+						const dbmod = await import('https://www.gstatic.com/firebasejs/9.22.2/firebase-database.js');
+						const rtdb = mod.rtdb;
+						const ref = dbmod.ref;
+						const get = dbmod.get;
+						const push = dbmod.push;
+						const set = dbmod.set;
+
+						// try candidate user nodes to find a matching email
+						const candidates = ['Users','Members','members','users'];
+						let foundUser = null;
+						for(const node of candidates){
+							try{
+								const q = ref(rtdb, node);
+								const snap = await get(q);
+								if(snap && snap.exists && snap.exists()){
+									const data = snap.val();
+									for(const k of Object.keys(data)){
+										const u = data[k];
+										if(!u) continue;
+										// compare common email fields
+										const candidateEmail = (u.email || u.emailAddress || u.email_address || u.contactEmail || '').toString().toLowerCase();
+										if(candidateEmail === email.toLowerCase()){
+											foundUser = Object.assign({ id: k, node }, u);
+											foundUser._node = node;
+											break;
+										}
+									}
+									if(foundUser) break;
+								}
+							}catch(_){ /* ignore and try next node */ }
+						}
+
+						if(!foundUser){
+							showError('Email not found in registered users. Attendance not recorded.');
+							return;
+						}
+
+						// create attendance record under 'Attendance' node
+						const attendanceRef = ref(rtdb, 'Attendance');
+
+						// Prevent duplicate attendance submissions for the same user/email on the same day
+						try{
+							const dayNow = Date.now();
+							const startOfDay = new Date(dayNow); startOfDay.setHours(0,0,0,0);
+							const endOfDay = new Date(dayNow); endOfDay.setHours(23,59,59,999);
+							const snapAll = await get(attendanceRef);
+							if(snapAll && snapAll.exists && snapAll.val){
+								const data = snapAll.val();
+								for(const k of Object.keys(data)){
+									try{
+										const rec = data[k] || {};
+										const recEmail = (rec.email || '').toString().toLowerCase();
+										const recMember = rec.memberId || rec.member || rec.userId || null;
+										let rts = rec.ts || rec.timestamp || rec.time || rec.iso || null;
+										if(typeof rts === 'string'){
+											const n = Number(rts);
+											if(!isNaN(n)) rts = n; else { const p = Date.parse(rts); rts = isNaN(p)? null : p; }
+										}
+										if(typeof rts === 'number' && rts < 1e12) rts = rts * 1000;
+										if(!rts) continue;
+										if(rts >= startOfDay.getTime() && rts <= endOfDay.getTime()){
+											// match by email or by member id
+											if(recEmail && recEmail === email.toLowerCase()){
+												showError('Attendance already recorded for today.');
+												return;
+											}
+											if(recMember && foundUser.id && String(recMember) === String(foundUser.id)){
+												showError('Attendance already recorded for today.');
+												return;
+											}
+										}
+									}catch(_){/* ignore per-record parse errors */}
+								}
+							}
+						}catch(checkErr){
+							console.warn('Attendance duplicate-check failed, proceeding to write:', checkErr);
+						}
+
+						const newRef = push(attendanceRef);
+						const now = Date.now();
+						const record = {
+							email: email,
+							name: foundUser.name || foundUser.displayName || foundUser.fullName || null,
+							memberId: foundUser.id || null,
+							sourceNode: foundUser._node || null,
+							ts: now,
+							iso: (new Date(now)).toISOString()
+						};
+						await set(newRef, record);
+
+						// clear the input so next attendee can submit
+						try{ const fn = document.getElementById('full-name'); if(fn) fn.value = ''; }catch(e){}
+
+						// show success modal
+						showSuccess();
+					}catch(err){
+						console.error('Attendance submit error:', err);
+						showError('Unable to submit attendance. Please try again.');
+					}
+				});
+
+				function showSuccess(){
+					document.getElementById('att-success-modal').style.display = 'flex';
+					document.getElementById('att-success-ok').focus();
+				}
+
+				function showError(msg){
+					const el = document.getElementById('att-error-msg');
+					if(el) el.textContent = msg || 'Unable to submit attendance. Please try again.';
+					document.getElementById('att-error-modal').style.display = 'flex';
+					document.getElementById('att-error-try').focus();
+				}
+
+				// modal button handlers
+				document.getElementById('att-success-ok').addEventListener('click', function(){
+					document.getElementById('att-success-modal').style.display = 'none';
+					// do not navigate anywhere — just close the modal and focus the input
+					try{ document.getElementById('full-name').focus(); }catch(e){}
+				});
+
+				document.getElementById('att-error-try').addEventListener('click', function(){
+					document.getElementById('att-error-modal').style.display = 'none';
+					// focus input so user can correct
+					document.getElementById('full-name').focus();
+				});
+
+				// Back button handler: navigate back if possible, else go to dashboard
+				try{
+					const backBtn = document.getElementById('back-btn-att');
+					if(backBtn){
+						backBtn.addEventListener('click', function(){
+							try{
+								if(window.history && window.history.length > 1){ window.history.back(); }
+								else { window.location.href = 'dashboard.html'; }
+							}catch(e){ window.location.href = 'dashboard.html'; }
+						});
+					}
+				}catch(e){ /* ignore */ }
+			</script>
+	</body>
+</html>

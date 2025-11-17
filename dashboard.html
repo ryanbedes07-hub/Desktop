@@ -1,0 +1,690 @@
+<!doctype html>
+<html>
+  <head>
+    <meta charset="utf-8" />
+    <meta http-equiv="X-UA-Compatible" content="IE=edge" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>Dashboard — Joyful Desktop App</title>
+    <link rel="stylesheet" href="node_modules/bootstrap/dist/css/bootstrap.min.css">
+    <script src="node_modules/@iconify/iconify/dist/iconify.min.js"></script>
+    <style>
+      :root{--bg1:#f6f8fb;--card:#fff;--accent:#1e66d6}
+      html,body{height:100%;}
+      body{font-family: system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial; margin:0; background:var(--bg1);}
+      .app {display:flex; min-height:100vh}
+      .sidebar{width:260px; background:#fff; border-right:1px solid rgba(0,0,0,0.04); padding:28px 18px}
+      .logo{display:flex; align-items:center; gap:12px; margin-bottom:22px}
+      .logo .mark{width:56px;height:56px;border-radius:999px;background:linear-gradient(180deg,var(--accent),#2f8ff6);display:flex;align-items:center;justify-content:center;color:#fff;font-weight:700}
+      .nav-item{display:flex;align-items:center;gap:12px;padding:12px 14px;border-radius:8px;color:#222;margin-bottom:8px}
+      .nav-item.active{background:linear-gradient(90deg,#1e66d6 0%, #2f8ff6 100%);color:#fff}
+      .content{flex:1;padding:22px}
+      .header{display:flex;align-items:center;justify-content:space-between;margin-bottom:18px}
+      .welcome{font-size:20px;font-weight:700}
+      .top-right{display:flex;align-items:center;gap:16px}
+  .card-row{display:grid;grid-template-columns:repeat(2,1fr);gap:18px;margin-bottom:22px;}
+  .top-grid{display:grid;grid-template-columns:1fr 360px;gap:22px;align-items:start;margin-bottom:18px}
+  /* shared metric styles */
+  .metric{padding:18px;border-radius:18px;box-shadow:0 12px 30px rgba(2,6,23,0.06);display:flex;align-items:center;height:140px}
+  .metric .left{display:flex;align-items:center;gap:20px;width:100%}
+
+  /* member card (blue) */
+  .member-metric{background:linear-gradient(180deg,#124eac,#1e66d6);color:#fff}
+  .member-metric .icon{width:140px;height:100%;min-height:92px;border-radius:12px;background:transparent;display:flex;align-items:center;justify-content:center;color:#fff;font-size:64px}
+  .member-metric .num{font-size:64px;font-weight:700;margin:0}
+  .member-metric .label{font-size:20px;font-weight:700;margin-top:6px;opacity:0.95}
+
+  /* events card (light) */
+  .events-metric{background:linear-gradient(180deg,#ffffff,#f6f6f6);color:#111}
+  .events-metric .icon{width:140px;height:100%;min-height:92px;border-radius:12px;background:#111;color:#fff;display:flex;align-items:center;justify-content:center;font-size:64px}
+  .events-metric .num{font-size:64px;font-weight:700;margin:0;color:#111}
+  .events-metric .label{font-size:20px;font-weight:700;margin-top:6px;color:#111}
+      .layout{display:grid;grid-template-columns:1fr 340px;gap:20px}
+      .card{background:var(--card);padding:18px;border-radius:12px;box-shadow:0 6px 18px rgba(15,23,42,0.04)}
+      .chart-wrap{height:320px}
+      .calendar{padding:12px}
+      .calendar-grid{display:grid;grid-template-columns:repeat(7,1fr);gap:6px}
+      .day{height:36px;border-radius:8px;display:flex;align-items:center;justify-content:center;color:#7a7a7a}
+      .day.today{background:#2f8ff6;color:#fff}
+  /* Event list rows styled like Events panel */
+  .events-list .event{display:flex;gap:12px;align-items:center;padding:10px;border-radius:10px;margin-bottom:10px;background:#f8fafc}
+  /* New: event-row grid to match `events.html` */
+  .events-list .event-row{display:grid;grid-template-columns:48px 1fr;gap:12px;align-items:center;padding:12px;border-radius:10px;margin-bottom:8px;background:#fff;border-bottom:1px solid #f3f4f6}
+  .events-list .event-row:last-child{border-bottom:none}
+  .events-list .event-row .event-thumb{width:48px;height:48px;border-radius:50%;overflow:hidden;flex:0 0 48px;display:flex;align-items:center;justify-content:center;background:#ddd}
+  .events-list .event-row .event-thumb img{width:48px;height:48px;object-fit:cover;border-radius:50%;display:block;cursor:pointer}
+  .event-name{font-weight:700}
+  /* stacked title + start date in the main column */
+  .events-list .event-row .event-name{font-weight:700;font-size:15px;color:#111;display:flex;flex-direction:column}
+  .events-list .event-row .evt-start{color:#6b7280;font-size:13px;margin-top:6px}
+  @media (max-width:1100px){.top-grid{grid-template-columns:1fr}.sidebar{display:none}.layout{grid-template-columns:1fr}}
+    </style>
+  </head>
+  <body>
+    <div class="app">
+      <aside class="sidebar">
+        <div class="logo">
+          <div class="mark">J</div>
+          <div>
+            <div style="font-weight:700">Joyful Church</div>
+            <div style="font-size:12px;color:#6b7280">Admin panel</div>
+          </div>
+        </div>
+        <nav>
+          <a class="nav-item active" href="dashboard.html"><span class="iconify" data-icon="mdi:view-dashboard" data-inline="false"></span><span>Dashboard</span></a>
+          <a class="nav-item" href="events.html"><span class="iconify" data-icon="mdi:calendar" data-inline="false"></span><span>Event</span></a>
+          <a class="nav-item" href="members.html"><span class="iconify" data-icon="mdi:account-group" data-inline="false"></span><span>Member List</span></a>
+          <a class="nav-item" href="attendance-list.html"><span class="iconify" data-icon="mdi:clipboard-list" data-inline="false"></span><span>Attendance List</span></a>
+          <a class="nav-item" href="announcement.html"><span class="iconify" data-icon="mdi:bullhorn" data-inline="false"></span><span>Announcement</span></a>
+          <a class="nav-item" href="register-list.html"><span class="iconify" data-icon="mdi:account" data-inline="false"></span><span>Register List</span></a>
+          <a class="nav-item" href="PrayerRequest.html"><span class="iconify" data-icon="mdi:message-text" data-inline="false"></span><span>Prayer Requests</span></a>
+        </nav>
+      </aside>
+
+      <main class="content">
+  <!-- top navbar placeholder removed; sidebar links navigate to pages -->
+        <div class="header">
+          <div class="welcome">Welcome Back, Pastor<span style="font-size:18px"></span></div>
+          <div class="top-right">
+            <div style="text-align:right">
+              <div style="font-weight:700">Pastor Raymond Pangusan</div>
+              <div style="font-size:12px;color:#6b7280">Admin</div>
+            </div>
+            <div style="width:48px;height:48px;border-radius:999px;background:#111;color:#fff;display:flex;align-items:center;justify-content:center">PR</div>
+            <button id="logout-btn" style="margin-left:10px;padding:8px 12px;border-radius:8px;border:none;background:#ef4444;color:#fff;">Logout</button>
+          </div>
+        </div>
+
+        <div class="top-grid">
+          <div>
+            <div class="card-row">
+          <div class="metric member-metric">
+            <div class="left" style="width:100%">
+              <div class="icon"><span class="iconify" data-icon="mdi:account-multiple" data-inline="false" style="font-size:44px"></span></div>
+              <div style="flex:1;text-align:right;padding-right:18px">
+                <div id="member-count" class="num">0</div>
+                <div class="label">Member</div>
+              </div>
+            </div>
+          </div>
+
+          <div class="metric events-metric">
+            <div class="left" style="width:100%">
+              <div class="icon"><span class="iconify" data-icon="mdi:calendar-check" data-inline="false" style="font-size:44px"></span></div>
+              <div style="flex:1;text-align:right;padding-right:18px">
+                <div id="events-count" class="num">0</div>
+                <div class="label">Events</div>
+              </div>
+            </div>
+          </div>
+            </div>
+            <div class="card" style="margin-top:18px">
+              <h5 style="margin:0 0 12px 0">Attendance Overview</h5>
+              <div class="chart-wrap">
+                <!-- Canvas for attendance date-based bar chart -->
+                <canvas id="attendance-chart" width="600" height="320" style="width:100%;height:320px"></canvas>
+              </div>
+            </div>
+          </div>
+
+          <div>
+            <aside>
+              <div class="card calendar">
+                <h6 style="margin-top:0" id="calendar-month-year">Month Year</h6>
+                <div id="calendar-full-date" style="font-size:13px;color:#6b7280;margin-bottom:6px">Exact date</div>
+                <div class="calendar-grid" id="calendar-weekdays">
+                  <div style="font-size:12px;color:#9ca3af">Sun</div><div style="font-size:12px;color:#9ca3af">Mon</div><div style="font-size:12px;color:#9ca3af">Tue</div><div style="font-size:12px;color:#9ca3af">Wed</div><div style="font-size:12px;color:#9ca3af">Thu</div><div style="font-size:12px;color:#9ca3af">Fri</div><div style="font-size:12px;color:#9ca3af">Sat</div>
+                </div>
+                <div class="calendar-grid" id="calendar-days-grid" style="margin-top:8px">
+                  <!-- days will be populated dynamically -->
+                </div>
+              </div>
+
+              <!-- Event this Week card -->
+              <div class="card" style="margin-top:12px">
+                <h6 style="margin-top:0">Event this Week</h6>
+                <div id="events-week-list" class="events-list" style="margin-top:8px">
+                  <!-- populated dynamically from RTDB 'Events' node; placeholder while loading -->
+                  <div style="color:#6b7280">Loading upcoming events...</div>
+                </div>
+              </div>
+            </aside>
+          </div>
+        </div>
+      </main>
+  </div>
+  <!-- global-navbar removed -->
+
+    <!-- chart removed -->
+    <script type="module">
+      // Realtime member count from RTDB '/users' node
+      (async function(){
+        try{
+          const mod = await import('./firebase-init.js');
+          const dbmod = await import('https://www.gstatic.com/firebasejs/9.22.2/firebase-database.js');
+          const rtdb = mod.rtdb;
+          const ref = dbmod.ref;
+          const onValue = dbmod.onValue;
+          const get = dbmod.get;
+
+          const usersRef = ref(rtdb, 'users');
+          const el = document.getElementById('member-count');
+
+          function updateFromSnapshot(snap){
+            try{
+              if(!el) return;
+              if(!snap) { el.textContent = '0'; return; }
+              // snap.val() is an object keyed by uid; count keys
+              const val = snap.val ? snap.val() : null;
+              let count = 0;
+              if(val && typeof val === 'object') count = Object.keys(val).length;
+              else if(val == null) count = 0;
+              else count = Number(val) || 0;
+              el.textContent = String(count);
+            }catch(e){ console.warn('updateFromSnapshot failed', e); }
+          }
+
+          // initial get
+          try{
+            const snap = await get(usersRef);
+            updateFromSnapshot(snap);
+          }catch(e){ console.warn('initial users get failed', e); }
+
+          // realtime updates
+          try{ onValue(usersRef, (s)=> updateFromSnapshot(s)); }catch(e){ console.warn('onValue users failed', e); }
+          // subscribe to events count at '/Events' (RTDB node) and show total top-level children
+          try{
+            const eventsRef = ref(rtdb, 'Events');
+            const eventsEl = document.getElementById('events-count');
+            function updateEventsCount(snap){
+              try{
+                if(!eventsEl) return;
+                if(!snap) { eventsEl.textContent = '0'; return; }
+                const val = snap.val ? snap.val() : null;
+                let count = 0;
+                if(val && typeof val === 'object'){
+                  count = Object.keys(val).length;
+                } else if(val == null) {
+                  count = 0;
+                } else {
+                  count = Number(val) || 0;
+                }
+                eventsEl.textContent = String(count);
+              }catch(e){ console.warn('updateEventsCount failed', e); }
+            }
+            try{ const s = await get(eventsRef); updateEventsCount(s); }catch(e){ /* ignore initial get errors */ }
+            try{ onValue(eventsRef, (s)=> updateEventsCount(s)); }catch(e){ console.warn('onValue Events failed', e); }
+          }catch(e){ console.warn('Events count init failed', e); }
+
+          // subscribe to attendance node and update the attendanceChart (Mon-Sun)
+          try{
+            const attRef = ref(rtdb, 'Attendance');
+            // helper to update chart data
+            function updateAttendanceChart(snap){
+              try{
+                if(typeof attendanceChart === 'undefined' || !attendanceChart) return;
+                const val = snap && snap.val ? snap.val() : null;
+                const counts = [0,0,0,0,0,0,0]; // Mon..Sun
+                const seen = [new Set(), new Set(), new Set(), new Set(), new Set(), new Set(), new Set()];
+                if(val && typeof val === 'object'){
+                  Object.keys(val).forEach(k => {
+                    try{
+                      const entry = val[k];
+                      if(!entry) return;
+                      // determine timestamp
+                      let ts = entry.ts || entry.timestamp || entry.time || entry.createdAt || entry.date || entry.datetime || null;
+                      // If ts is a string date (ISO or human), try to parse
+                      let ms = null;
+                      if(ts == null){
+                        // maybe key contains timestamp? skip
+                        return;
+                      }
+                      if(typeof ts === 'string'){
+                        // try numeric string first
+                        const maybeNum = Number(ts);
+                        if(!isNaN(maybeNum) && ts.trim().length > 0){ ms = maybeNum; }
+                        else {
+                          const p = Date.parse(ts);
+                          if(!isNaN(p)) ms = p;
+                        }
+                      } else if(typeof ts === 'number'){
+                        ms = ts;
+                      }
+                      if(ms != null){
+                        // if seconds-scale, convert
+                        if(ms < 1e12) ms = ms * 1000;
+                        const d = new Date(ms);
+                        if(!isNaN(d.getTime())){
+                          const dow = d.getDay(); // 0 Sun .. 6 Sat
+                          const idx = (dow + 6) % 7; // map 1(Mon)->0 ... 0(Sun)->6
+                          const uid = entry.uid || entry.userId || entry.memberId || entry.id || null;
+                          if(uid){
+                            if(!seen[idx].has(uid)){ seen[idx].add(uid); counts[idx]++; }
+                          } else {
+                            counts[idx]++;
+                          }
+                        }
+                      }
+                    }catch(e){ /* ignore entry parse errors */ }
+                  });
+                }
+                // update chart dataset and redraw
+                attendanceChart.data.datasets[0].data = counts;
+                attendanceChart.update();
+              }catch(e){ console.warn('updateAttendanceChart failed', e); }
+            }
+            // initial get
+            try{ const s = await get(attRef); updateAttendanceChart(s); }catch(e){ /* ignore */ }
+            try{ onValue(attRef, (s)=> updateAttendanceChart(s)); }catch(e){ console.warn('onValue attendance failed', e); }
+          }catch(e){ console.warn('attendance init failed', e); }
+        }catch(err){ console.warn('member count init failed', err); }
+      })();
+    </script>
+    <script>
+      // Populate calendar days and show the exact full date above the calendar.
+      (function(){
+        try{
+          const monthYearEl = document.getElementById('calendar-month-year');
+          const fullDateEl = document.getElementById('calendar-full-date');
+          const daysGrid = document.getElementById('calendar-days-grid');
+          if(!monthYearEl || !fullDateEl || !daysGrid) return;
+
+          const today = new Date();
+          const year = today.getFullYear();
+          const month = today.getMonth(); // 0-based
+
+          // Header: Month Year (e.g., "October 2025")
+          const firstOfMonth = new Date(year, month, 1);
+          monthYearEl.textContent = firstOfMonth.toLocaleString(undefined, { month: 'long', year: 'numeric' });
+
+          // Full human-readable date (e.g., "Monday, October 27, 2025")
+          fullDateEl.textContent = today.toLocaleDateString(undefined, { weekday: 'long', month: 'long', day: 'numeric', year: 'numeric' });
+
+          // Build days grid: leading blanks, day numbers, trailing blanks to fill 6 rows
+          daysGrid.innerHTML = '';
+          const firstWeekday = firstOfMonth.getDay(); // 0..6 where 0 = Sunday
+          const lastDay = new Date(year, month + 1, 0).getDate();
+
+          // leading empty cells
+          for(let i=0;i<firstWeekday;i++){ const empty = document.createElement('div'); empty.className = 'day'; empty.textContent = ''; daysGrid.appendChild(empty); }
+
+          for(let d=1; d<= lastDay; d++){
+            const el = document.createElement('div'); el.className = 'day'; el.textContent = String(d);
+            if(d === today.getDate()) el.classList.add('today');
+            daysGrid.appendChild(el);
+          }
+
+          // trailing empty cells to make full 6 rows (42 cells)
+          const totalCells = daysGrid.children.length;
+          const needed = (7 * 6) - totalCells;
+          for(let i=0;i<needed;i++){ const e = document.createElement('div'); e.className = 'day'; e.textContent = ''; daysGrid.appendChild(e); }
+        }catch(e){ console.warn('Calendar populate failed', e); }
+      })();
+    </script>
+    <!-- Chart.js CDN -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+
+    <script type="module">
+      // Date-based attendance bar chart (aggregates unique users per date)
+      (async function(){
+        try{
+          // Wait until Chart is available
+          if(typeof Chart === 'undefined'){
+            console.warn('Chart.js not loaded');
+            return;
+          }
+
+          // create a simple empty chart first
+          const ctx = document.getElementById('attendance-chart');
+          if(!ctx) return;
+
+          // Create Chart instance and expose globally so other code can access if needed
+          window.attendanceDateChart = new Chart(ctx.getContext('2d'), {
+            type: 'bar',
+            data: {
+              labels: [],
+              datasets: [{
+                label: 'Attendance',
+                data: [],
+                backgroundColor: 'rgba(30,102,214,0.85)',
+                borderColor: 'rgba(30,102,214,1)',
+                borderWidth: 1
+              }]
+            },
+            options: {
+              responsive: true,
+              maintainAspectRatio: false,
+              scales: {
+                y: {
+                  beginAtZero: true,
+                  ticks: { stepSize: 10 },
+                  title: { display: true, text: 'Count' }
+                },
+                x: {
+                  title: { display: true, text: 'Date' }
+                }
+              },
+              plugins: {
+                legend: { display: false }
+              }
+            }
+          });
+
+          // subscribe to RTDB attendance node and aggregate counts per date
+          try{
+            const mod = await import('./firebase-init.js');
+            const dbmod = await import('https://www.gstatic.com/firebasejs/9.22.2/firebase-database.js');
+            const rtdb = mod.rtdb;
+            const ref = dbmod.ref;
+            const onValue = dbmod.onValue;
+            const get = dbmod.get;
+
+            const attRef = ref(rtdb, 'Attendance');
+
+            function aggregateByDate(snap){
+              try{
+                const raw = snap && snap.val ? snap.val() : snap || {};
+                const map = new Map();
+
+                // Detect if attendance is organized by date keys (e.g., { '2025-10-27': { uid1: true, uid2: true }})
+                const keys = Object.keys(raw || {});
+                let looksLikeDateGrouped = false;
+                if(keys.length){
+                  const dateLikeCount = keys.reduce((c,k)=>{
+                    const p = Date.parse(k);
+                    return c + (isNaN(p) ? 0 : 1);
+                  },0);
+                  // if more than half of keys parse as dates, consider it grouped by date
+                  looksLikeDateGrouped = dateLikeCount >= Math.ceil(keys.length/2);
+                }
+
+                if(looksLikeDateGrouped){
+                  // Each top-level key is a date: count nested uids or numeric counts
+                  keys.forEach(k => {
+                    try{
+                      const v = raw[k];
+                      let cnt = 0;
+                      if(v == null) cnt = 0;
+                      else if(typeof v === 'number') cnt = Number(v) || 0;
+                      else if(typeof v === 'object') cnt = Object.keys(v).length;
+                      else if(typeof v === 'string'){
+                        // maybe serialized JSON or base64; try parse to number
+                        const n = Number(v);
+                        cnt = isNaN(n) ? 0 : n;
+                      }
+                      // normalize date key to YYYY-MM-DD
+                      const d = new Date(k);
+                      if(!isNaN(d.getTime())){
+                        const y = d.getFullYear(); const m = String(d.getMonth()+1).padStart(2,'0'); const dd = String(d.getDate()).padStart(2,'0');
+                        const label = `${y}-${m}-${dd}`;
+                        map.set(label, new Set());
+                        // If we only have a count, add dummy entries to size the set
+                        for(let i=0;i<cnt;i++) map.get(label).add(i+'');
+                      }
+                    }catch(e){}
+                  });
+                } else {
+                  // Flat entries keyed by id: extract timestamp per-entry and unique uid
+                  Object.keys(raw || {}).forEach(k => {
+                    try{
+                      const entry = raw[k] || {};
+                      // determine timestamp
+                      let ts = entry.ts || entry.timestamp || entry.time || entry.createdAt || entry.date || entry.datetime || null;
+                      if(typeof ts === 'string'){
+                        const n = Number(ts);
+                        if(!isNaN(n)) ts = n;
+                        else {
+                          const p = Date.parse(ts);
+                          ts = isNaN(p) ? null : p;
+                        }
+                      }
+                      if(typeof ts === 'number' && ts < 1e12) ts = ts * 1000;
+                      if(!ts) return;
+                      const d = new Date(ts);
+                      if(isNaN(d.getTime())) return;
+                      // create YYYY-MM-DD label in local time
+                      const y = d.getFullYear();
+                      const m = String(d.getMonth()+1).padStart(2,'0');
+                      const dd = String(d.getDate()).padStart(2,'0');
+                      const label = `${y}-${m}-${dd}`;
+                      const uid = entry.uid || entry.userId || entry.memberId || entry.id || entry.email || null;
+                      if(!map.has(label)) map.set(label, new Set());
+                      if(uid) map.get(label).add(String(uid));
+                      else map.get(label).add(k); // if no uid, count unique entry keys
+                    }catch(e){}
+                  });
+                }
+
+                // Show attendance per date for the current calendar month (e.g., Nov 1..30).
+                // Build a list of all dates in the current month and fill zeros where
+                // there are no attendance entries.
+                const now = new Date();
+                const year = now.getFullYear();
+                const month = now.getMonth(); // 0-based
+                const firstOfMonth = new Date(year, month, 1);
+                const lastDay = new Date(year, month + 1, 0).getDate();
+
+                // Build keys for Sundays only in the current month
+                const dayKeys = [];
+                for (let d = 1; d <= lastDay; d++){
+                  const dt = new Date(year, month, d);
+                  // Sunday -> getDay() === 0
+                  if(dt.getDay() !== 0) continue;
+                  const y = dt.getFullYear();
+                  const m = String(dt.getMonth() + 1).padStart(2, '0');
+                  const dd = String(dt.getDate()).padStart(2, '0');
+                  dayKeys.push(`${y}-${m}-${dd}`);
+                }
+
+                const data = dayKeys.map(k => (map.has(k) ? map.get(k).size : 0));
+
+                // ensure y-axis max is at least 10 for nicer scaling
+                const maxCount = data.length ? Math.max(...data) : 0;
+                const suggestedMax = Math.max(10, Math.ceil((maxCount + 5) / 10) * 10);
+
+                // update chart
+                const ch = window.attendanceDateChart || window.attendanceChart;
+                if(!ch) return;
+                ch.data.labels = dayKeys.map(l => { const d = new Date(l + 'T00:00:00'); return `${d.getMonth()+1}/${d.getDate()}`; });
+                ch.data.datasets[0].data = data;
+                ch.options.scales.y.suggestedMax = suggestedMax;
+                ch.update();
+              }catch(e){ console.warn('aggregateByDate failed', e); }
+            }
+
+            // initial load
+            try{ const s = await get(attRef); aggregateByDate(s); }catch(e){ /* ignore */ }
+            // realtime updates
+            try{ onValue(attRef, (s)=> aggregateByDate(s)); }catch(e){ console.warn('onValue attendance failed', e); }
+          }catch(e){ console.warn('attendance chart init error', e); }
+
+        }catch(err){ console.warn('attendance chart failed', err); }
+      })();
+    </script>
+    <script type="module">
+      // Render 'Event this Week' from RTDB '/Events' (next 7 days)
+      (async function(){
+        function escapeHtml(s){ return (s||'').toString().replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;'); }
+        try{
+          const mod = await import('./firebase-init.js');
+          const dbmod = await import('https://www.gstatic.com/firebasejs/9.22.2/firebase-database.js');
+          const rtdb = mod.rtdb;
+          const ref = dbmod.ref;
+          const get = dbmod.get;
+          const eventsRef = ref(rtdb, 'Events');
+          const listEl = document.getElementById('events-week-list');
+          if(!listEl) return;
+          try{
+            const snap = await get(eventsRef);
+            const val = snap && (typeof snap.val === 'function' ? snap.val() : snap) || {};
+            const now = Date.now();
+            const weekMs = 7 * 24 * 60 * 60 * 1000;
+            const items = [];
+            // helper: pick likely image field from event object
+            function pickThumbField(e){
+              if(!e || typeof e !== 'object') return null;
+              const candidates = ['attachment','attachmentData','thumb','image','imageUrl','image_url','img','photo','photoUrl','photo_url','poster','thumbUrl','thumb_url','url','storagePath','path'];
+              for(const f of candidates){ if(e[f]) return e[f]; }
+              // check any property that looks like a data URL, http URL, gs:// or base64
+              for(const key of Object.keys(e)){
+                try{
+                  const v = e[key]; if(!v) continue; const s = String(v);
+                  if(/^data:/i.test(s) || /^https?:\/\//i.test(s) || /^gs:\/\//i.test(s) || /^\/+9j\//.test(s) || s.startsWith('/9j/') || s.startsWith('iVBOR')) return v;
+                }catch(_){/* ignore */}
+              }
+              return null;
+            }
+
+            Object.keys(val || {}).forEach(k=>{
+              try{
+                const e = val[k] || {};
+                let ts = e.ts || e.startDate || e.date || e.datetime || null;
+                if(typeof ts === 'string'){
+                  const n = Number(ts);
+                  if(!isNaN(n)) ts = n;
+                  else {
+                    const p = Date.parse(ts);
+                    ts = isNaN(p) ? null : p;
+                  }
+                }
+                if(typeof ts === 'number' && ts < 1e12) ts = ts * 1000;
+                if(!ts) return;
+                if(ts >= now && ts <= now + weekMs){
+                  // pick the best thumb field available and keep the raw event object for rendering
+                  const chosenThumb = pickThumbField(e) || '';
+                  items.push({ key:k, title: e.title||e.name||e.eventName||'', ts: ts, thumb: chosenThumb, raw: e });
+                }
+              }catch(e){ /* ignore per-item parse errors */ }
+            });
+            items.sort((a,b)=> a.ts - b.ts);
+            // resolve storage thumbnails (if any) to download URLs using Firebase Storage
+            try{
+              // lazy import storage module
+              const storagemod = await import('https://www.gstatic.com/firebasejs/9.22.2/firebase-storage.js');
+              const getStorage = storagemod.getStorage;
+              const storageRef = storagemod.ref;
+              const getDownloadURL = storagemod.getDownloadURL;
+              const storage = getStorage(mod.app);
+              // build promises for thumbs
+              const thumbPromises = items.map(async it => {
+                const raw = it.thumb && String(it.thumb).trim();
+                if(!raw) return 'assets/person.png';
+
+                // if it's already an http(s) url or gs:// url, use it directly
+                if(/^data:/i.test(raw)) return raw;
+                if(/^https?:\/\//i.test(raw) || /^gs:\/\//i.test(raw)) return raw;
+
+                // detect raw base64 blobs (sometimes stored without data: prefix)
+                // common signatures: JPEG base64 often starts with '/9j/' or ' /9j/' and PNG starts with 'iVBOR'
+                const maybeBase64 = /^\/?9j\//.test(raw) || /^iVBOR/i.test(raw) || (/^[A-Za-z0-9+/=\r\n\s]{120,}$/.test(raw) && raw.length > 200);
+                if(maybeBase64){
+                  // choose png vs jpeg prefix heuristically
+                  const prefix = /^iVBOR/i.test(raw) ? 'data:image/png;base64,' : 'data:image/jpeg;base64,';
+                  // strip any accidental data: prefix and whitespace/newlines
+                  const cleaned = raw.replace(/^data:\w+\/[a-z]+;base64,/, '').replace(/\s+/g,'');
+                  return prefix + cleaned;
+                }
+
+                // try to resolve as a Storage path (relative path or full path)
+                try{
+                  const r = storageRef(storage, raw);
+                  const url = await getDownloadURL(r);
+                  return url;
+                }catch(e){
+                  // may be a path missing a leading slash; try with slash
+                  try{
+                    const r2 = storageRef(storage, '/' + raw);
+                    const url2 = await getDownloadURL(r2);
+                    return url2;
+                  }catch(err2){
+                    console.warn('Could not resolve thumbnail for', raw, err2 && err2.message ? err2.message : err2);
+                    return 'assets/person.png';
+                  }
+                }
+              });
+              const resolvedThumbs = await Promise.all(thumbPromises);
+              items.forEach((it,idx)=> it.resolvedThumb = resolvedThumbs[idx]);
+            }catch(e){
+              // storage not available or resolve failed — fall back silently
+              console.warn('Could not resolve storage thumbnails:', e);
+            }
+
+            if(items.length === 0){
+              // keep the fallback markup already present in the DOM when empty; but indicate if none
+              listEl.innerHTML = '<div style="color:#6b7280">No events this week.</div>';
+            } else {
+              // Helper to format start/end from the raw event object
+              function formatEventDate(raw, kind){
+                try{
+                  const dateField = kind === 'start' ? (raw.startDate || raw.start || raw.ts || raw.date || raw.datetime) : (raw.endDate || raw.end || raw.to || raw.finishDate || raw.datetimeEnd || raw.datetime);
+                  let ts = dateField;
+                  if(typeof ts === 'string'){
+                    const n = Number(ts);
+                    if(!isNaN(n)) ts = n;
+                    else {
+                      const p = Date.parse(ts);
+                      ts = isNaN(p) ? null : p;
+                    }
+                  }
+                  if(typeof ts === 'number' && ts < 1e12) ts = ts * 1000;
+                  if(!ts) return '';
+                  const d = new Date(ts);
+                  // Return only the date (e.g. "September 12, 2025") — omit the time
+                  const dateStr = d.toLocaleDateString(undefined, { month: 'long', day: 'numeric', year: 'numeric' });
+                  return `${escapeHtml(dateStr)}`;
+                }catch(e){ return ''; }
+              }
+
+              // Render rows using the same structure as the Events panel (.event-row/.event-thumb)
+              listEl.innerHTML = items.slice(0,5).map(it=>{
+                const rawThumb = it.resolvedThumb ? it.resolvedThumb : (it.thumb && String(it.thumb).trim() ? it.thumb : 'assets/person.png');
+                const thumbUrl = escapeHtml(rawThumb);
+                const startHtml = formatEventDate(it.raw || {}, 'start');
+                // simple start date (no weekday/time) for stacked display under the title
+                function formatStartSimple(raw){
+                  try{
+                    const f = raw && (raw.startDate || raw.start || raw.ts || raw.date || raw.datetime);
+                    let ts = f;
+                    if(typeof ts === 'string'){ const n = Number(ts); if(!isNaN(n)) ts = n; else { const p = Date.parse(ts); ts = isNaN(p) ? null : p; } }
+                    if(typeof ts === 'number' && ts < 1e12) ts = ts * 1000;
+                    if(!ts) return '';
+                    const d = new Date(ts);
+                    const dateStr = d.toLocaleDateString(undefined, { month: 'long', day: 'numeric', year: 'numeric' });
+                    const timeStr = d.toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' });
+                    // return date plus starting time (e.g. "September 12, 2025 — 8:00 AM")
+                    return `${dateStr} — ${timeStr}`;
+                  }catch(e){ return ''; }
+                }
+                const startSimple = formatStartSimple(it.raw || {});
+
+                return `
+                  <div class="event-row">
+                    <div class="event-thumb">
+                      <img src="${thumbUrl}" title="${thumbUrl}" alt="" onerror="this.onerror=null;this.src='assets/person.png';" onclick="window.open('${thumbUrl}','_blank')" />
+                    </div>
+                    <div class="event-name">${escapeHtml(it.title)}<div class="evt-start">${escapeHtml(startSimple)}</div></div>
+                  </div>`;
+              }).join('');
+            }
+          }catch(e){ console.warn('Failed to fetch Events for Event this Week', e); }
+        }catch(err){ console.warn('Event this Week init failed', err); }
+      })();
+    </script>
+    <script type="module">
+      import LocalAuth from './local-auth.js';
+      // guard: only allow admin role
+      (function(){
+        try{
+          const current = localStorage.getItem('currentUser');
+          if(!current) { window.location.href = 'index.html'; return; }
+          const u = LocalAuth.getUser(current);
+          if(!u || !u.profile || u.profile.role !== 'admin') { window.location.href = 'index.html'; return; }
+        } catch(e){ window.location.href = 'index.html'; }
+      })();
+
+      document.getElementById('logout-btn').addEventListener('click', () => {
+        try{ localStorage.removeItem('currentUser'); } catch(e){}
+        window.location.href = 'index.html';
+      });
+    </script>
+  </body>
+</html>
